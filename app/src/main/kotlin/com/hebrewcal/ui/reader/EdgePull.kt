@@ -4,12 +4,14 @@ import kotlin.math.sign
 
 /**
  * Decides when dragging past the end of the reader's text means "load the next/previous chapter".
- * A flick or a stray touch at the edge must not: the finger has to be pulled [thresholdPx] against the
- * edge, in one direction, and one pull loads one chapter (the next needs the finger lifted first).
+ * A flick or a stray touch at the edge must not: the finger has to be pulled against the edge, in one
+ * direction, and one pull loads one chapter (the next needs the finger lifted first). The top asks for a
+ * longer pull ([upThresholdPx]) than the bottom ([thresholdPx]): the reader often rests at the top, where
+ * any downward drag would otherwise count.
  *
  * Fed from the list's nested-scroll drag deltas: [onDrag] for each, [release] when the finger lifts.
  */
-internal class EdgePull(private val thresholdPx: Float) {
+internal class EdgePull(private val thresholdPx: Float, private val upThresholdPx: Float = thresholdPx) {
     private var pull = 0f
     private var armed = true
 
@@ -22,7 +24,7 @@ internal class EdgePull(private val thresholdPx: Float) {
         pull += availableY
         val result = when {
             pull <= -thresholdPx && atBottom -> 1
-            pull >= thresholdPx && atTop -> -1
+            pull >= upThresholdPx && atTop -> -1
             else -> 0
         }
         if (result == 0) return 0

@@ -322,6 +322,9 @@ class TextReaderActivity : ComponentActivity() {
 /** How far, in dp, the text must be pulled against its end to load the next or previous chapter. */
 private const val EDGE_PULL_DP = 72
 
+/** The same at the top, where the reader rests and downward drags are common: a longer pull. */
+private const val EDGE_PULL_UP_DP = 160
+
 internal val ACTIVE_GOLD = Color(0xFFFFD255)   // vivid warm amber
 private val ACTIVE_BG = Color(0x47FFC94D)     // stronger amber pill behind active toggles
 internal val INACTIVE = Color(0xE6FFFFFF)      // near-white, clearly legible
@@ -464,7 +467,8 @@ private fun rememberEdgeExtension(
     // A deliberate pull is needed to load more: dragging the text against its end by about half an
     // inch, once per touch. Flicks that merely reach the end, and small nudges, load nothing.
     val thresholdPx = with(LocalDensity.current) { EDGE_PULL_DP.dp.toPx() }
-    val pull = remember(thresholdPx) { EdgePull(thresholdPx) }
+    val upThresholdPx = with(LocalDensity.current) { EDGE_PULL_UP_DP.dp.toPx() }
+    val pull = remember(thresholdPx, upThresholdPx) { EdgePull(thresholdPx, upThresholdPx) }
     val latestUp = rememberUpdatedState(onExtendUp)
     val latestDown = rememberUpdatedState(onExtendDown)
     val connection = remember(pull) {

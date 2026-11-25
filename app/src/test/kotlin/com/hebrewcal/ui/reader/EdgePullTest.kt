@@ -24,6 +24,15 @@ class EdgePullTest {
         assertEquals(-1, p.onDrag(0f, 60f, atTop = true, atBottom = false))
     }
 
+    @Test fun theTopAsksForALongerPullThanTheBottom() {
+        val p = EdgePull(thresholdPx = 100f, upThresholdPx = 250f)
+        assertEquals(1, p.onDrag(0f, -120f, atTop = false, atBottom = true))
+        p.release()
+        assertEquals(0, p.onDrag(0f, 120f, atTop = true, atBottom = false))
+        assertEquals(0, p.onDrag(0f, 100f, atTop = true, atBottom = false))
+        assertEquals(-1, p.onDrag(0f, 50f, atTop = true, atBottom = false))
+    }
+
     @Test fun pullingAwayFromTheEdgeDoesNotCount() {
         val p = pull()
         // Dragging down at the bottom is a scroll back into the text, not a pull on the bottom edge.
