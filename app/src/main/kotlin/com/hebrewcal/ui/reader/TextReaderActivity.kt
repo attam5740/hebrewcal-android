@@ -1,5 +1,7 @@
 package com.hebrewcal.ui.reader
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.calculateZoom
@@ -570,6 +572,7 @@ private fun ReaderBar(
  * renders unvocalized text in STaM sofer script. Partitioned by chapter, or by
  * aliyah when [aliyot] is non-empty. Pinch anywhere on the text to zoom.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ReaderBody(
     text: SefariaText,
@@ -740,8 +743,9 @@ private fun ReaderBody(
                     listState = listState,
                     rowKey = e.key,
                     down = e.down,
-                    firstBlockRowKey = if (e.down) null else
-                        w?.blocks?.firstOrNull { it.verses.isNotEmpty() }?.let { LegRows.blockRowKey(e.leg, it.key) },
+                    // Only the edge row itself, as at the bottom: the early "within a screen of the top" zone
+                    // made scrolling up load the previous chapter far too easily.
+                    firstBlockRowKey = null,
                     canExtend = if (e.down) w?.canExtendDown == true else w?.canExtendUp == true,
                     extending = legExtending.getOrElse(e.leg) { false to false },
                     failed = legFailed.getOrElse(e.leg) { false to false }.let { if (e.down) it.second else it.first },
@@ -821,7 +825,11 @@ private fun ReaderBody(
 
     val direction = if (hebrew) LayoutDirection.Rtl else LayoutDirection.Ltr
     Box(Modifier.fillMaxSize().pinchZoom(onZoom)) {
-        CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        CompositionLocalProvider(
+            LocalLayoutDirection provides direction,
+            // The stretch effect absorbs a pull at the end of the text before EdgePull can measure it.
+            LocalOverscrollConfiguration provides if (mode == "chitas") LocalOverscrollConfiguration.current else null
+        ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).nestedScroll(edgeScroll)
@@ -1120,6 +1128,7 @@ private fun LegTriggerEffect(
  * unvocalized STaM script. Petucha lines end their paragraph with a gap; new
  * columns are marked by a thin rule. Verse numbers are absent — as on a scroll.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TikkunScrollBody(
     lines: List<TikkunLayout.Line>,
@@ -1140,7 +1149,10 @@ private fun TikkunScrollBody(
         listState, lines.size, prependedSections, onExtendUp, onExtendDown, onPrependConsumed
     )
     Box(Modifier.fillMaxSize().pinchZoom(onZoom)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        CompositionLocalProvider(
+            LocalLayoutDirection provides LayoutDirection.Rtl,
+            LocalOverscrollConfiguration provides null
+        ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).nestedScroll(edgeScroll)
