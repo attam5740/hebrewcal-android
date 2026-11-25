@@ -15,14 +15,21 @@ object ReaderWindows {
     private val torah = TorahNavigation.BOOKS.map { it.en }
 
     private val tanya = NavBooks.TANYA.map { it.ref }
+    private val prophetBooks = NavBooks.PROPHETS.flatMap { it.books }
+    private val prophets = prophetBooks.map { it.ref }
 
     fun chapterCount(bookEn: String): Int? =
         if (bookEn == "Psalms") TorahNavigation.TEHILLIM_CHAPTERS
         else TorahNavigation.BOOKS.firstOrNull { it.en == bookEn }?.chapters
             ?: NavBooks.TANYA.firstOrNull { it.ref == bookEn }?.chapters
+            ?: prophetBooks.firstOrNull { it.ref == bookEn }?.chapters
 
-    /** The books [bookEn] reads on through, in order: the five books of the Torah, or Tanya's five parts. */
-    private fun sequence(bookEn: String): List<String> = if (bookEn in tanya) tanya else torah
+    /** The books [bookEn] reads on through, in order: Tanya's five parts, the 21 books of the Prophets, or the Torah's five. */
+    private fun sequence(bookEn: String): List<String> = when (bookEn) {
+        in tanya -> tanya
+        in prophets -> prophets
+        else -> torah
+    }
 
     /** The Sefaria ref of one chapter: "Genesis.3", but "Tanya, Part I; Likkutei Amarim 3" (no dot). */
     fun refFor(bookEn: String, chapter: Int): String = if (bookEn in tanya) "$bookEn $chapter" else "$bookEn.$chapter"
@@ -35,7 +42,8 @@ object ReaderWindows {
             val first = chapters.firstOrNull()?.number ?: 1
             return ReaderWindow(part.ref, chapters, first, chapters.lastOrNull()?.number ?: first, false, false)
         }
-        val book = ref.substringBefore(".")
+        // Sefaria writes "I_Samuel" in some refs; the books are named with a space.
+        val book = ref.substringBefore(".").replace('_', ' ')
         val spec = ref.substringAfter(".", "")
         val dashIdx = spec.indexOf("-")
         val startSpec = if (dashIdx >= 0) spec.substring(0, dashIdx) else spec

@@ -371,7 +371,8 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             val tikkun = if (cur.mode == "parsha") ReaderWindows.torahRange(w)?.let { TikkunLayout.parseTorahRef(it) }?.let { tikkunRepo.linesFor(it) } else cur.tikkunLines
             val added = w.chapters.size - start.chapters.size
             _state.value = cur.copy(
-                text = text, tikkunLines = tikkun, bookNameEn = if (down) w.bookEn else cur.bookNameEn,
+                text = text, tikkunLines = tikkun, // Once the window spans two books, one book name over every chapter header would be wrong for some.
+                bookNameEn = if (w.firstBookEn == w.bookEn) w.bookEn else null,
                 extendingDown = false, extendingUp = false, prependedSections = if (down) 0 else added
             )
         }

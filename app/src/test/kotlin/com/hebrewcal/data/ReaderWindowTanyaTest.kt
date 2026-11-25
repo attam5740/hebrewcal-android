@@ -50,3 +50,41 @@ class ReaderWindowTanyaTest {
         assertEquals("Exodus" to 1, ReaderWindows.nextFetch(window("Genesis", 50)))
     }
 }
+
+class ReaderWindowProphetsTest {
+    private fun window(book: String, first: Int, last: Int = first, lastPartial: Boolean = false) = ReaderWindow(
+        bookEn = book, chapters = (first..last).map { Chapter(it, listOf(Verse(1, "א", "a"))) },
+        firstChapter = first, lastChapter = last, firstPartial = false, lastPartial = lastPartial
+    )
+
+    @Test fun aOneChapterBookContinuesIntoTheNextProphet() {
+        // This week's haftarah is Obadiah, which has a single chapter.
+        assertEquals("Jonah" to 1, ReaderWindows.nextFetch(window("Obadiah", 1)))
+        assertEquals("Amos" to 9, ReaderWindows.prevFetch(window("Obadiah", 1)))
+    }
+
+    @Test fun chaptersWithinAProphetStepByOne() {
+        assertEquals("Isaiah" to 41, ReaderWindows.nextFetch(window("Isaiah", 40)))
+        assertEquals("Isaiah" to 39, ReaderWindows.prevFetch(window("Isaiah", 40)))
+    }
+
+    @Test fun theEndOfABookRunsIntoTheNext() {
+        assertEquals("II Samuel" to 1, ReaderWindows.nextFetch(window("I Samuel", 31)))
+        assertEquals("Isaiah" to 1, ReaderWindows.nextFetch(window("II Kings", 25)))
+        assertEquals("Hosea" to 1, ReaderWindows.nextFetch(window("Ezekiel", 48)))
+    }
+
+    @Test fun theProphetsStartAndEndStopTheWindow() {
+        assertNull(ReaderWindows.prevFetch(window("Joshua", 1)))
+        assertNull(ReaderWindows.nextFetch(window("Malachi", 3)))
+    }
+
+    @Test fun anUnderscoredBookNameIsRead() {
+        val text = SefariaText("", listOf(Chapter(5, listOf(Verse(1, "א", "a")))))
+        assertEquals("I Samuel", ReaderWindows.fromRef("I_Samuel.5.1-5.10", text).bookEn)
+    }
+
+    @Test fun aPartialLastChapterIsRefetchedFirst() {
+        assertEquals("Obadiah" to 1, ReaderWindows.nextFetch(window("Obadiah", 1, lastPartial = true)))
+    }
+}
