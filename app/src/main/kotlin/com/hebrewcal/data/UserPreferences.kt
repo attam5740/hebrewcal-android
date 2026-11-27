@@ -47,7 +47,13 @@ data class UserPreferences(
     /** Master switch for prayer buttons; the checklist below applies only when on. */
     val prayerButtonsOn: Boolean = true,
     /** Keys of the [PrayerButton]s to offer in the notification (all by default). */
-    val prayerButtons: Set<String> = PrayerButton.ALL_KEYS
+    val prayerButtons: Set<String> = PrayerButton.ALL_KEYS,
+    /** The yahrzeits, birthdays and anniversaries the user keeps. */
+    val personalDates: List<PersonalDate> = emptyList(),
+    /** `"<id>@<hebrewYear>"` occurrences whose reminders the user silenced. */
+    val silenced: Set<String> = emptySet(),
+    /** `"<id>@<hebrewYear>"` occurrences already alerted. */
+    val alerted: Set<String> = emptySet()
 ) {
     /** The chosen picks in pick order (Tehilim, Portion, Haftarah, Tanya, Daf). */
     fun orderedPicks(): List<LearningPick> = LearningPick.values().filter { it in learningPicks }
@@ -204,6 +210,9 @@ object PreferenceKeys {
     // The buttons turned off, so buttons added later start on.
     val PRAYER_BUTTONS_OFF = stringSetPreferencesKey("prayer_buttons_off")
     val PRAYER_BUTTONS_ON = booleanPreferencesKey("prayer_buttons_on")
+    val PERSONAL_DATES = stringPreferencesKey("personal_dates")
+    val PERSONAL_SILENCED = stringPreferencesKey("personal_silenced")
+    val PERSONAL_ALERTED = stringPreferencesKey("personal_alerted")
 }
 
 /** The enum constant named [name], or [default] if it is missing or unknown (e.g. a garbled backup). */
@@ -251,7 +260,10 @@ class UserPreferencesRepository(private val context: Context) {
             setupDone = prefs[PreferenceKeys.SETUP_DONE] ?: false,
             nusach = enumOr(prefs[PreferenceKeys.NUSACH], Nusach.ASHKENAZ),
             prayerButtonsOn = prefs[PreferenceKeys.PRAYER_BUTTONS_ON] ?: true,
-            prayerButtons = PrayerButton.ALL_KEYS - (prefs[PreferenceKeys.PRAYER_BUTTONS_OFF] ?: emptySet())
+            prayerButtons = PrayerButton.ALL_KEYS - (prefs[PreferenceKeys.PRAYER_BUTTONS_OFF] ?: emptySet()),
+            personalDates = PersonalDates.decode(prefs[PreferenceKeys.PERSONAL_DATES]),
+            silenced = decodeOccurrenceKeys(prefs[PreferenceKeys.PERSONAL_SILENCED]),
+            alerted = decodeOccurrenceKeys(prefs[PreferenceKeys.PERSONAL_ALERTED])
         )
     }
 
@@ -328,6 +340,41 @@ class UserPreferencesRepository(private val context: Context) {
         com.hebrewcal.service.CalendarNotificationService.refresh(context)
         val network = preferences.first().prefetchNetwork
         com.hebrewcal.service.TextPrefetch.schedule(context, network, runNow = true)
+    }
+
+    /** Adds [d], or replaces the entry with the same id. */
+    suspend fun savePersonalDate(d: PersonalDate) {
+        context.dataStore.edit { prefs ->
+            val current = PersonalDates.decode(prefs[PreferenceKeys.PERSONAL_DATES])
+            val next = if (current.any { it.id == d.id }) current.map { if (it.id == d.id) d else it } else current + d
+            prefs[PreferenceKeys.PERSONAL_DATES] = PersonalDates.encode(next)
+        }
+    }
+
+    /** Removes the entry [id] along with its silenced and alerted occurrences. */
+    suspend fun deletePersonalDate(id: String) {
+        context.dataStore.edit { prefs ->
+            val next = PersonalDates.decode(prefs[PreferenceKeys.PERSONAL_DATES]).filterNot { it.id == id }
+            prefs[PreferenceKeys.PERSONAL_DATES] = PersonalDates.encode(next)
+            for (key in listOf(PreferenceKeys.PERSONAL_SILENCED, PreferenceKeys.PERSONAL_ALERTED)) {
+                val kept = decodeOccurrenceKeys(prefs[key]).filterNot { it.startsWith("$id@") }.toSet()
+                prefs[key] = encodeOccurrenceKeys(kept)
+            }
+        }
+    }
+
+    /** Silences the occurrence [key] (`"<id>@<hebrewYear>"`). */
+    suspend fun silence(key: String) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferenceKeys.PERSONAL_SILENCED] = encodeOccurrenceKeys(decodeOccurrenceKeys(prefs[PreferenceKeys.PERSONAL_SILENCED]) + key)
+        }
+    }
+
+    /** Records that the occurrence [key] (`"<id>@<hebrewYear>"`) has been alerted. */
+    suspend fun markAlerted(key: String) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferenceKeys.PERSONAL_ALERTED] = encodeOccurrenceKeys(decodeOccurrenceKeys(prefs[PreferenceKeys.PERSONAL_ALERTED]) + key)
+        }
     }
 
     suspend fun updateShowElulTehillim(show: Boolean) {
