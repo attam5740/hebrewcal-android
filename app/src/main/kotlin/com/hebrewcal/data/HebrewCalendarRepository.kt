@@ -26,6 +26,10 @@ data class HolidayInfo(
     val priority: Int               // lower = higher priority
 )
 
+/** Holiday name for Chanukah day [day] (1..8), carrying the candle count: "Chanukah 🕯️3". */
+fun chanukahLabel(day: Int, hebrew: Boolean): String =
+    "${if (hebrew) "חנוכה" else "Chanukah"} \uD83D\uDD6F\uFE0F$day"
+
 class HebrewCalendarRepository {
 
     fun getDateInfo(
@@ -190,7 +194,7 @@ class HebrewCalendarRepository {
             // Minor holidays - priority 5
             JewishCalendar.CHANUKAH            -> {
                 val day = cal.dayOfChanukah
-                Pair("Chanukah Day $day", 5)
+                Pair(chanukahLabel(day, language == CalendarLanguage.HEBREW), 5)
             }
             JewishCalendar.PURIM               -> Pair("Purim", 5)
             JewishCalendar.SHUSHAN_PURIM       -> Pair("Shushan Purim", 5)
@@ -258,8 +262,6 @@ class HebrewCalendarRepository {
         name.startsWith("Chol HaMoed Pesach") -> "חול המועד פסח"
         name == "Hoshana Raba"            -> "הושענא רבה"
         name.startsWith("Rosh Chodesh")   -> name.replace("Rosh Chodesh", "ראש חודש")
-        name == "Chanukah Day 1"          -> "חנוכה א׳"
-        name.startsWith("Chanukah")       -> "חנוכה"
         name == "Purim"                   -> "פורים"
         name == "Shushan Purim"           -> "פורים דשושן"
         name == "Lag B'Omer"              -> "ל\"ג בעומר"
