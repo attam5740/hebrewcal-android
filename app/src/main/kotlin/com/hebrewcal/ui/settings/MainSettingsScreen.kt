@@ -245,26 +245,30 @@ fun MainSettingsScreen(
             // ── Reader Buttons Section ────────────────────────────────────
             SettingsSectionHeader(icon = Icons.Default.MenuBook, title = "Torah & Tehillim Reader")
 
-            SwitchSettingRow(
-                label    = "תהילים יומי · Daily Tehillim",
-                subtitle = "Button on the widget and notification, opens today's chapters",
-                checked  = prefs.showTehillimButton,
-                onCheck  = viewModel::setShowTehillimButton
-            )
-
-            SwitchSettingRow(
-                label    = "פרשת השבוע · Weekly Parsha",
-                subtitle = "Button on the widget and notification, opens the upcoming parsha",
-                checked  = prefs.showParshaButton,
-                onCheck  = viewModel::setShowParshaButton
-            )
-
-            SwitchSettingRow(
-                label    = "חת״ת · Chitas button",
-                subtitle = "Button on the widget and notification, opens today's Chumash, Tehillim and Tanya",
-                checked  = prefs.chitasButtonOn,
-                onCheck  = viewModel::setChitasButtonOn
-            )
+            // Daily learning: five picks, in pick order.
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                    Text("Daily learning", style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(horizontal = 8.dp))
+                    Text("Chosen items get a button on the widget and notification, and a tab in the reader",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                    LearningPick.values().forEach { pick ->
+                        val checked = pick in prefs.learningPicks
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .toggleable(value = checked, role = Role.Checkbox) { viewModel.toggleLearningPick(pick) }
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("${pick.labelHe} · ${pick.labelEn}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
 
             SwitchSettingRow(
                 label    = "תהילים לאלול · Elul Tehillim",

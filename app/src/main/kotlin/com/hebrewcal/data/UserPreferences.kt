@@ -25,9 +25,8 @@ data class UserPreferences(
     val zmanimManualLng: Double = 0.0,
     val selectedZmanim: Set<String> = DEFAULT_SELECTED_ZMANIM,
     val readerTextSizeSp: Float = 18f,
-    val showTehillimButton: Boolean = true,
-    val showParshaButton: Boolean = true,
-    val chitasButtonOn: Boolean = false,
+    /** The daily learning items the user chose; see [orderedPicks]. */
+    val learningPicks: Set<LearningPick> = setOf(LearningPick.TEHILIM, LearningPick.PORTION),
     val showElulTehillim: Boolean = true,
     val prefetchNetwork: PrefetchNetwork = PrefetchNetwork.WIFI,
     val prefetchTehillimDays: Int = 7,
@@ -49,7 +48,15 @@ data class UserPreferences(
     val prayerButtonsOn: Boolean = true,
     /** Keys of the [PrayerButton]s to offer in the notification (all by default). */
     val prayerButtons: Set<String> = PrayerButton.ALL_KEYS
-)
+) {
+    /** The chosen picks in pick order (Tehilim, Portion, Haftarah, Tanya, Daf). */
+    fun orderedPicks(): List<LearningPick> = LearningPick.values().filter { it in learningPicks }
+
+    // Derived from [learningPicks] until the readers move over (removed with the old switches).
+    val showTehillimButton: Boolean get() = LearningPick.TEHILIM in learningPicks
+    val showParshaButton: Boolean get() = LearningPick.PORTION in learningPicks
+    val chitasButtonOn: Boolean get() = LearningPick.TANYA in learningPicks
+}
 
 enum class CalendarLanguage { HEBREW, ENGLISH }
 enum class CalendarLocation { ISRAEL, DIASPORA }
@@ -185,6 +192,7 @@ object PreferenceKeys {
     val SHOW_TEHILLIM_BUTTON = booleanPreferencesKey("show_tehillim_button")
     val SHOW_PARSHA_BUTTON = booleanPreferencesKey("show_parsha_button")
     val CHITAS_BUTTON_ON = booleanPreferencesKey("chitas_button_on")
+    val LEARNING_PICKS = stringPreferencesKey("learning_picks")
     val SHOW_ELUL_TEHILLIM = booleanPreferencesKey("show_elul_tehillim")
     val PREFETCH_NETWORK = stringPreferencesKey("prefetch_network")
     val PREFETCH_TEHILLIM_DAYS = intPreferencesKey("prefetch_tehillim_days")
@@ -225,9 +233,12 @@ class UserPreferencesRepository(private val context: Context) {
             zmanimManualLng = prefs[PreferenceKeys.ZMANIM_MANUAL_LNG] ?: 0.0,
             selectedZmanim = prefs[PreferenceKeys.SELECTED_ZMANIM] ?: DEFAULT_SELECTED_ZMANIM,
             readerTextSizeSp = prefs[PreferenceKeys.READER_TEXT_SIZE] ?: 18f,
-            showTehillimButton = prefs[PreferenceKeys.SHOW_TEHILLIM_BUTTON] ?: true,
-            showParshaButton = prefs[PreferenceKeys.SHOW_PARSHA_BUTTON] ?: true,
-            chitasButtonOn = prefs[PreferenceKeys.CHITAS_BUTTON_ON] ?: false,
+            learningPicks = LearningPicks.migrate(
+                prefs[PreferenceKeys.SHOW_TEHILLIM_BUTTON],
+                prefs[PreferenceKeys.SHOW_PARSHA_BUTTON],
+                prefs[PreferenceKeys.CHITAS_BUTTON_ON],
+                prefs[PreferenceKeys.LEARNING_PICKS]
+            ),
             showElulTehillim = prefs[PreferenceKeys.SHOW_ELUL_TEHILLIM] ?: true,
             prefetchNetwork = enumOr(prefs[PreferenceKeys.PREFETCH_NETWORK], PrefetchNetwork.WIFI),
             prefetchTehillimDays = prefs[PreferenceKeys.PREFETCH_TEHILLIM_DAYS] ?: 7,
@@ -298,16 +309,14 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[PreferenceKeys.READER_TEXT_SIZE] = sp }
     }
 
-    suspend fun updateShowTehillimButton(show: Boolean) {
-        context.dataStore.edit { it[PreferenceKeys.SHOW_TEHILLIM_BUTTON] = show }
+    suspend fun updateLearningPicks(picks: Set<LearningPick>) {
+        context.dataStore.edit { it[PreferenceKeys.LEARNING_PICKS] = LearningPicks.encode(picks) }
     }
 
-    suspend fun updateChitasButtonOn(on: Boolean) {
-        context.dataStore.edit { it[PreferenceKeys.CHITAS_BUTTON_ON] = on }
-    }
-
-    suspend fun updateShowParshaButton(show: Boolean) {
-        context.dataStore.edit { it[PreferenceKeys.SHOW_PARSHA_BUTTON] = show }
+    /** Flips [pick], starting from the effective (possibly migrated) set. */
+    suspend fun toggleLearningPick(pick: LearningPick) {
+        val current = preferences.first().learningPicks
+        updateLearningPicks(if (pick in current) current - pick else current + pick)
     }
 
     suspend fun updateShowElulTehillim(show: Boolean) {

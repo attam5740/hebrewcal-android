@@ -79,20 +79,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         notifyServiceRefresh()
     }
 
-    fun setShowTehillimButton(show: Boolean) = viewModelScope.launch {
-        prefsRepo.updateShowTehillimButton(show)
-        notifyServiceRefresh()
-    }
-
-    fun setChitasButtonOn(on: Boolean) = viewModelScope.launch {
-        prefsRepo.updateChitasButtonOn(on)
+    fun toggleLearningPick(pick: LearningPick) = viewModelScope.launch {
+        prefsRepo.toggleLearningPick(pick)
         notifyServiceRefresh()
         reschedulePrefetch()
-    }
-
-    fun setShowParshaButton(show: Boolean) = viewModelScope.launch {
-        prefsRepo.updateShowParshaButton(show)
-        notifyServiceRefresh()
     }
 
     fun setShowElulTehillim(show: Boolean) = viewModelScope.launch {
