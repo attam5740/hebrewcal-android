@@ -79,4 +79,24 @@ class ParshaCalendarsParserTest {
         assertEquals("מעילה כ״ב ע״א", d[0].nameHe)
         assertEquals(emptyList<Reading>(), ParshaCalendarsParser.parse(json)!!.dafItems)
     }
+
+    private val noParsha = """
+      {"calendar_items":[
+        {"title":{"en":"Daf Yomi"},"ref":"Meilah 22a","displayValue":{"en":"Meilah 22a","he":"x"}},
+        {"title":{"en":"Tanya Yomi"},"ref":"Tanya, Part I; Likkutei Amarim 1","displayValue":{"en":"1 Kislev","he":"א"}}
+      ]}
+    """.trimIndent()
+
+    @Test fun parseDayWithoutParshaKeepsDafAndTanya() {
+        assertNull(ParshaCalendarsParser.parse(noParsha))
+        val d = ParshaCalendarsParser.parseDay(noParsha)!!
+        assertEquals("", d.sefariaRef)
+        assertEquals(listOf("Meilah 22a"), d.dafItems.map { it.ref })
+        assertEquals("Tanya, Part I; Likkutei Amarim 1", d.tanyaRef)
+    }
+
+    @Test fun parseDayWithParshaMatchesParse() {
+        assertEquals(ParshaCalendarsParser.parse(json), ParshaCalendarsParser.parseDay(json))
+        assertNull(ParshaCalendarsParser.parseDay("{}"))
+    }
 }

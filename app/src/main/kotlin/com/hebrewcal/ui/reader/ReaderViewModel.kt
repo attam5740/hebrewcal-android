@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hebrewcal.data.ChitasSchedule
 import com.hebrewcal.data.ChitasSections
+import com.hebrewcal.data.DafSequence
+import com.hebrewcal.data.SegmentPortions
 import com.hebrewcal.data.LegWindow
 import com.hebrewcal.data.ParshaRef
 import com.hebrewcal.data.SectionTitle
@@ -124,6 +126,16 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     fun load(mode: String, ref: String, title: String, diaspora: Boolean, elulRef: String = "",
              presetAliyot: List<String> = emptyList(), advancedDate: String = "") {
+        if (mode == "daf") {
+            // The ref is "first-last" DafSequence indices (see loadDaf).
+            val first = ref.substringBefore('-').toIntOrNull()
+            val last = ref.substringAfter('-', ref).toIntOrNull()
+            if (first != null && last != null && first in 1..last && last <= DafSequence.size) {
+                diasporaPref = diaspora
+                loadDaf(first..last, title)
+                return
+            }
+        }
         val key = "$mode|$ref|$diaspora|$elulRef|$advancedDate"
         if (loadedKey == key) return
         loadedKey = key
@@ -230,6 +242,36 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 },
                 onFailure = { _state.value = UiState(false, OFFLINE, resolvedTitle, null, mode, bookNameEn, aliyot) }
             )
+        }
+    }
+
+    /**
+     * Daf mode: opens the [DafSequence] sections [indices] (today's amud, or a daf and its Mishnah
+     * stand-in) as one growing window. Each section becomes one chapter numbered with its index so
+     * [extend] can keep scrolling the cycle. Stops at the first section that cannot be fetched.
+     */
+    fun loadDaf(indices: IntRange, title: String) {
+        val key = "daf|${indices.first}-${indices.last}"
+        if (loadedKey == key) return
+        loadedKey = key
+        extendJob?.cancel()
+        legJobs.values.forEach { it.cancel() }; legJobs.clear()
+        generation++
+        window = null
+        _state.value = UiState(loading = true, title = title, mode = "daf")
+        ensureWeek()
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val chapters = ArrayList<com.hebrewcal.data.Chapter>()
+            for (i in indices) {
+                val ch = repo.fetchText(DafSequence.ref(i)).getOrNull()?.let { SegmentPortions.asSection(it, i) } ?: break
+                chapters += ch
+            }
+            if (chapters.isEmpty()) {
+                _state.value = UiState(loading = false, error = OFFLINE, title = title, mode = "daf"); return@launch
+            }
+            window = ReaderWindow(DafSequence.BOOK, chapters, chapters.first().number, chapters.last().number, false, false)
+            _state.value = UiState(false, null, title, SefariaText(title, chapters), "daf", ref = DafSequence.ref(chapters.first().number))
         }
     }
 
@@ -345,7 +387,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             while (rounds < 2) {
                 rounds++
                 val (book, chNum) = (if (down) ReaderWindows.nextFetch(w) else ReaderWindows.prevFetch(w)) ?: break
-                val fetched = repo.fetchText(ReaderWindows.refFor(book, chNum)).getOrNull()?.chapters?.firstOrNull()
+                val fetchedText = repo.fetchText(ReaderWindows.refFor(book, chNum)).getOrNull()
+                // A Daf section is one amud / chapter / halakha however the response nests it.
+                val fetched = if (book == DafSequence.BOOK) fetchedText?.let { SegmentPortions.asSection(it, chNum) }
+                    else fetchedText?.chapters?.firstOrNull()
                 if (gen != generation) return@launch
                 if (fetched == null || fetched.verses.isEmpty()) { fetchFailed = true; break }
                 val prevChapters = w.chapters.size

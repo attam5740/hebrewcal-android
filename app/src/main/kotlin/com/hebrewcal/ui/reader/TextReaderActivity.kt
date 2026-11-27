@@ -97,6 +97,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.geometry.CornerRadius
 import com.hebrewcal.R
+import com.hebrewcal.data.DafSequence
+import com.hebrewcal.data.SegmentPortions
 import com.hebrewcal.data.LearningPick
 import com.hebrewcal.data.AliyotPartitioner
 import com.hebrewcal.data.LegBlock
@@ -1055,6 +1057,12 @@ private fun ReaderBody(
                     }
                 }
                 item { Text(if (hebrew) "מקור: ספריא" else "Source: Sefaria", color = Color(0xFFAA9977), fontSize = 11.sp, modifier = Modifier.padding(16.dp)) }
+                if (mode == "daf") {
+                    // The licence for whatever kinds of text are on screen (Bavli, Mishnah, Yerushalmi).
+                    items(SegmentPortions.creditFor(text.chapters.map { it.number })) { line ->
+                        Text(line, color = Color(0xFFAA9977), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+                    }
+                }
                 if (extendingDown) item { EdgeLoading() }
             }
         }
@@ -1251,6 +1259,7 @@ private fun chapterSections(
     }
 } else text.chapters.map { ch ->
     val header = when {
+        mode == "daf" -> DafSequence.header(ch.number, hebrew)
         hebrew -> "פרק ${gematria.formatHebrewNumber(ch.number)}"
         mode == "parsha" || mode == "haftarah" -> "${(bookNameEn ?: "Chapter").replace('_', ' ')} ${ch.number}"
         mode == "tanya" -> "Chapter ${ch.number}"

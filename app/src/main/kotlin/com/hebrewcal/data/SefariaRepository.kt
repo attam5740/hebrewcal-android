@@ -127,6 +127,28 @@ class SefariaRepository(context: Context) {
         }
     }
 
+    /**
+     * The day's calendar response for its daily items (Tanya, Daf), which must not fail just because
+     * no parsha item is present. Shares [parshaFor]'s per-date cache file.
+     */
+    suspend fun dayFor(date: LocalDate, diaspora: Boolean): Result<ParshaRef> = withContext(Dispatchers.IO) {
+        val cacheFile = datedCalendarsFile(date, diaspora)
+        val url = "https://www.sefaria.org/api/calendars?diaspora=${if (diaspora) 1 else 0}" +
+            "&year=${date.year}&month=${date.monthValue}&day=${date.dayOfMonth}"
+        runCatching {
+            val cached = if (cacheFile.exists()) {
+                runCatching { ParshaCalendarsParser.parseDay(cacheFile.readText()) }.getOrNull()
+                    ?: run { cacheFile.delete(); null }
+            } else null
+            cached ?: run {
+                val body = httpGet(url)
+                val parsed = ParshaCalendarsParser.parseDay(body) ?: error("No calendar items in response")
+                cacheFile.writeAtomically(body)
+                parsed
+            }
+        }
+    }
+
     suspend fun currentParsha(diaspora: Boolean): Result<ParshaRef> = withContext(Dispatchers.IO) {
         val cacheFile = File(cacheDir, "calendars_${if (diaspora) 1 else 0}.json")
         val url = "https://www.sefaria.org/api/calendars?diaspora=${if (diaspora) 1 else 0}"

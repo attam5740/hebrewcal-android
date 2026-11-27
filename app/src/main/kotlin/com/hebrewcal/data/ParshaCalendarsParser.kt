@@ -3,7 +3,16 @@ package com.hebrewcal.data
 import kotlinx.serialization.json.*
 
 object ParshaCalendarsParser {
-    fun parse(json: String): ParshaRef? {
+    /** The weekly parsha with the day's other items; null without a "Parashat Hashavua" item. */
+    fun parse(json: String): ParshaRef? = parseDay(json, requireParsha = true)
+
+    /**
+     * A day's calendar response for the daily items (Tanya, Daf) that must not depend on a parsha
+     * item existing: the parsha fields are blank when it is missing. Null only without `calendar_items`.
+     */
+    fun parseDay(json: String): ParshaRef? = parseDay(json, requireParsha = false)
+
+    private fun parseDay(json: String, requireParsha: Boolean): ParshaRef? {
         val items = (Json.parseToJsonElement(json) as? JsonObject)?.get("calendar_items") as? JsonArray
             ?: return null
 
@@ -14,14 +23,15 @@ object ParshaCalendarsParser {
                     (titleEn as? JsonPrimitive)?.content
                 } == "Parashat Hashavua"
             }
-            ?: return null
+        if (item == null && requireParsha) return null
 
-        val url = (item["url"] as? JsonPrimitive)?.content
-        val ref = (item["ref"] as? JsonPrimitive)?.content ?: return null
-        val dotted = url ?: ref.replace(" ", ".").replace(":", ".")
-        val display = item["displayValue"] as? JsonObject
+        val url = (item?.get("url") as? JsonPrimitive)?.content
+        val ref = (item?.get("ref") as? JsonPrimitive)?.content
+        if (ref == null && requireParsha) return null
+        val dotted = url ?: ref?.replace(" ", ".")?.replace(":", ".") ?: ""
+        val display = item?.get("displayValue") as? JsonObject
 
-        val aliyot = ((item["extraDetails"] as? JsonObject)?.get("aliyot") as? JsonArray)
+        val aliyot = ((item?.get("extraDetails") as? JsonObject)?.get("aliyot") as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.content }
             ?: emptyList()
 
@@ -60,7 +70,7 @@ object ParshaCalendarsParser {
 
         return ParshaRef(
             sefariaRef = dotted,
-            heRef = (item["heRef"] as? JsonPrimitive)?.content ?: "",
+            heRef = (item?.get("heRef") as? JsonPrimitive)?.content ?: "",
             nameEn = display?.get("en")?.let { (it as? JsonPrimitive)?.content } ?: "",
             nameHe = display?.get("he")?.let { (it as? JsonPrimitive)?.content } ?: "",
             aliyot = aliyot,
