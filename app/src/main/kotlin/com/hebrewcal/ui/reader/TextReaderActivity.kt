@@ -133,6 +133,11 @@ class TextReaderActivity : ComponentActivity() {
             val contentInteractionSource = remember { MutableInteractionSource() }
             val segments by vm.segments.collectAsState()
             val haftarahChoices by vm.haftarahChoices.collectAsState()
+            // What this segment offers: a toggle it lacks is hidden, and its setting does not apply.
+            val opts = DisplayOptions.forMode(state.mode)
+            val shownTextMode = if (textMode == MODE_TIKKUN && !opts.tikkun) MODE_HE else textMode
+            val shownNikkud = nikkud && opts.nikkud
+            val shownTeamim = teamim && opts.teamim
             val hebrewUi = textMode != MODE_EN
             // Each segment keeps its own scroll position while the reader switches between them.
             val segmentScrolls = rememberSaveableStateHolder()
@@ -190,11 +195,13 @@ class TextReaderActivity : ComponentActivity() {
                         title = state.title,
                         expanded = barExpanded,
                         onToggleExpanded = { barExpanded = !barExpanded },
-                        textMode = textMode,
-                        nikkud = nikkud, teamim = teamim,
-                        showAliyotToggle = state.mode == "parsha" && state.aliyot.isNotEmpty(),
+                        textMode = shownTextMode,
+                        nikkud = shownNikkud, teamim = shownTeamim,
+                        options = opts,
+                        showAliyotToggle = opts.aliyot && state.aliyot.isNotEmpty(),
                         byAliyot = byAliyot,
-                        mode = state.mode,
+                        picks = segments.picks, hebrew = hebrewUi,
+                        onTogglePick = { vm.togglePick(it) },
                         onNav = { showNav = true },
                         onTextMode = { m ->
                             textMode = m
@@ -222,7 +229,7 @@ class TextReaderActivity : ComponentActivity() {
                                 Text(if (textMode != MODE_EN) "אין חיבור לאינטרנט" else "No internet connection", color = Color.White)
                             }
                             state.text != null -> ReaderBody(
-                                text = state.text!!, textMode = textMode, nikkud = nikkud, teamim = teamim,
+                                text = state.text!!, textMode = shownTextMode, nikkud = shownNikkud, teamim = shownTeamim,
                                 sizeSp = textSize, mode = state.mode, bookNameEn = state.bookNameEn,
                                 aliyot = if (byAliyot) state.aliyot else emptyList(),
                                 openAliyah = state.openAliyah, contentId = state.contentId,
@@ -246,10 +253,11 @@ class TextReaderActivity : ComponentActivity() {
                         "parsha" -> NavKind.TORAH
                         "haftarah" -> NavKind.PROPHETS
                         "tanya" -> NavKind.TANYA
+                        "daf" -> NavKind.TALMUD
                         else -> NavKind.TEHILLIM
                     }
-                    // The Prophets and Tanya dials open at the place being read.
-                    val navStart = state.ref.takeIf { navKind == NavKind.PROPHETS || navKind == NavKind.TANYA }?.ifBlank { null }
+                    // The Prophets, Tanya and Talmud dials open at the place being read.
+                    val navStart = state.ref.takeIf { navKind == NavKind.PROPHETS || navKind == NavKind.TANYA || navKind == NavKind.TALMUD }?.ifBlank { null }
                     NavDialOverlay(
                         kind = navKind,
                         startRef = navStart,
@@ -317,6 +325,21 @@ private fun BarToggle(label: String, active: Boolean, enabled: Boolean = true, o
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 10.dp, vertical = 6.dp)
     )
+}
+
+/** A learning pick's glyph and name in the ⚙ row: gold when the pick is on, faded when off. */
+@Composable
+private fun PickToggle(pick: LearningPick, on: Boolean, hebrew: Boolean, onClick: () -> Unit) {
+    val color = if (on) ACTIVE_GOLD else ACTIVE_GOLD.copy(alpha = 0.35f)
+    Row(
+        Modifier.padding(horizontal = 3.dp).clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() }.padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        LearningGlyph(pick, color, Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(if (hebrew) pick.labelHe else pick.labelEn, color = color, fontSize = 13.sp, maxLines = 1)
+    }
 }
 
 /** The quiet line for a segment with nothing this week (or, for the Daf, today). */
@@ -410,22 +433,23 @@ private fun rememberEdgeExtension(
 }
 
 /**
- * Two slim translucent rows: [✕  title  📖  ⚙] then the toggles —
+ * Two slim translucent rows: [✕  title  📖  ⚙] then the toggles the segment's [options] offer —
  * language (EN/עב/תיקון), vocalization (ניקוד/טעמים), and, for a parsha, partitioning
- * (עליות). A haftarah has no aliyot and no scroll layout, so those toggles drop out.
+ * (עליות) — followed by the five learning picks ([picks] are the ones on), which turn the
+ * segments of the toggle below on and off.
  */
 @Composable
 private fun ReaderBar(
     title: String, expanded: Boolean, onToggleExpanded: () -> Unit,
     textMode: String, nikkud: Boolean, teamim: Boolean,
+    options: DisplayOptions,
     showAliyotToggle: Boolean, byAliyot: Boolean,
-    mode: String = "tehillim",
+    picks: List<LearningPick>, hebrew: Boolean, onTogglePick: (LearningPick) -> Unit,
     onNav: () -> Unit = {},
     onTextMode: (String) -> Unit, onNikkud: () -> Unit, onTeamim: () -> Unit,
     onAliyot: () -> Unit, onClose: () -> Unit
 ) {
     val tikkun = textMode == MODE_TIKKUN
-    val haftarahMode = mode == "haftarah"
     Column(Modifier.fillMaxWidth().background(Color(0x73181818))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose) { Text("✕", color = INACTIVE, fontSize = 14.sp) }
@@ -447,16 +471,20 @@ private fun ReaderBar(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BarToggle("EN", active = textMode == MODE_EN) { onTextMode(MODE_EN) }
-            BarToggle("עב", active = textMode == MODE_HE) { onTextMode(MODE_HE) }
-            if (!haftarahMode) BarToggle("תיקון", active = tikkun) { onTextMode(MODE_TIKKUN) }
-            Spacer(Modifier.width(10.dp))
-            BarToggle("ניקוד", active = nikkud && !tikkun, enabled = !tikkun, onClick = onNikkud)
-            BarToggle("טעמים", active = teamim && nikkud && !tikkun, enabled = nikkud && !tikkun, onClick = onTeamim)
-            if (showAliyotToggle && !haftarahMode) {
+            if (options.language) {
+                BarToggle("EN", active = textMode == MODE_EN) { onTextMode(MODE_EN) }
+                BarToggle("עב", active = textMode == MODE_HE) { onTextMode(MODE_HE) }
+            }
+            if (options.tikkun) BarToggle("תיקון", active = tikkun) { onTextMode(MODE_TIKKUN) }
+            if (options.nikkud || options.teamim) Spacer(Modifier.width(10.dp))
+            if (options.nikkud) BarToggle("ניקוד", active = nikkud && !tikkun, enabled = !tikkun, onClick = onNikkud)
+            if (options.teamim) BarToggle("טעמים", active = teamim && nikkud && !tikkun, enabled = nikkud && !tikkun, onClick = onTeamim)
+            if (showAliyotToggle && options.aliyot) {
                 Spacer(Modifier.width(10.dp))
                 BarToggle("עליות", active = byAliyot, onClick = onAliyot)
             }
+            Spacer(Modifier.width(10.dp))
+            for (pick in LearningPick.values()) PickToggle(pick, on = pick in picks, hebrew = hebrew) { onTogglePick(pick) }
         }
     }
 }

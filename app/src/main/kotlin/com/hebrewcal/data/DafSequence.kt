@@ -48,6 +48,28 @@ object DafSequence {
         b("Niddah", "נדה", "73a")
     )
 
+    /**
+     * One tractate (or Mishnah / Yerushalmi stand-in) as the navigator dials it: [ref] is the
+     * Sefaria prefix that [indicesFor] understands with a number appended ("Arakhin 10",
+     * "Mishnah Kinnim 2", "Jerusalem Talmud Shekalim 2"), and the dial runs [first]..[last]
+     * (dafim for a Bavli tractate, chapters otherwise).
+     */
+    data class Unit(val title: String, val he: String, val ref: String, val first: Int, val last: Int)
+
+    /** Every unit of the cycle, by [Unit.title]. */
+    val units: Map<String, Unit> by lazy {
+        BLOCKS.associate { blk ->
+            when (blk) {
+                is Block.B -> blk.t.title to Unit(
+                    blk.t.title, blk.t.he, blk.t.title,
+                    blk.t.first.dropLast(1).toInt(), blk.t.last.dropLast(1).toInt()
+                )
+                is Block.M -> blk.title to Unit(blk.title, blk.he, "Mishnah ${blk.title}", 1, blk.chapters)
+                is Block.Y -> blk.title to Unit(blk.title, blk.he, "Jerusalem Talmud ${blk.title}", 1, blk.halakhot.size)
+            }
+        }
+    }
+
     private val formatter = HebrewDateFormatter().apply { isUseGershGershayim = true }
     private fun heNum(n: Int) = formatter.formatHebrewNumber(n)
 

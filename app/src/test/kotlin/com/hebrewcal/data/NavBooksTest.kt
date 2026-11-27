@@ -50,4 +50,28 @@ class NavBooksTest {
     @Test fun locateTanyaRejectsOtherRefs() {
         assertNull(NavBooks.locateTanya("Psalms.1"))
     }
+
+    @Test fun talmudHasSixSedarimInOrder() {
+        assertEquals(listOf("Zeraim", "Moed", "Nashim", "Nezikin", "Kodashim", "Taharot"), NavBooks.TALMUD.map { it.en })
+        assertEquals(listOf(1, 12, 7, 8, 11, 1), NavBooks.TALMUD.map { it.books.size })
+        // Every unit of the cycle once: the 37 tractates plus Shekalim, Kinnim, Middot are among them.
+        assertEquals(DafSequence.units.size, NavBooks.TALMUD.sumOf { it.books.size })
+    }
+
+    @Test fun talmudDialsRunOverEachUnitsRange() {
+        val kodashim = NavBooks.TALMUD[4].books
+        val arakhin = kodashim.first { it.en == "Arakhin" }
+        assertEquals(2..34, arakhin.first..arakhin.chapters)
+        val tamid = kodashim.first { it.en == "Tamid" }
+        assertEquals(25..33, tamid.first..tamid.chapters)
+        assertEquals(1..3, kodashim.first { it.en == "Kinnim" }.let { it.first..it.chapters })
+        assertEquals(DafSequence.indicesFor("Arakhin 10"), DafSequence.indicesFor(NavBooks.talmudRef(arakhin, 10)))
+    }
+
+    @Test fun locateDafFindsArakhin() {
+        assertEquals(4 to 4, NavBooks.locateDaf("Arakhin 10a"))
+        assertEquals(4 to 8, NavBooks.locateDaf("Mishnah Kinnim 2:1-3:1"))
+        assertEquals(1 to 3, NavBooks.locateDaf("Jerusalem Talmud Shekalim 1:1"))
+        assertNull(NavBooks.locateDaf("Genesis 1"))
+    }
 }

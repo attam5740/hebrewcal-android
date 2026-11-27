@@ -41,18 +41,10 @@ class SegmentStateTest {
 
     @Test fun activeOutsidePicksIsDropped() = assertNull(SegmentState(listOf(TEHILIM), TANYA).active)
 
-    @Test fun segmentFailureDoesNotBlockOthers() {
+    @Test fun everySegmentStaysSelectable() {
         val s = SegmentState(listOf(TEHILIM, PORTION), TEHILIM)
-            .withResult(TEHILIM, ok = false)
-            .withResult(PORTION, ok = true)
-        assertTrue(s.failed(TEHILIM))
-        assertFalse(s.failed(PORTION))
-        // Both stay selectable; a failure is that segment's own, never the reader's.
         assertEquals(PORTION, s.select(PORTION).active)
         assertEquals(TEHILIM, s.select(PORTION).select(TEHILIM).active)
-        assertTrue(s.select(PORTION).failed(TEHILIM))
-        // A later success clears it.
-        assertFalse(s.withResult(TEHILIM, ok = true).failed(TEHILIM))
     }
 
     @Test fun selectIgnoresAnUnpickedSegment() =

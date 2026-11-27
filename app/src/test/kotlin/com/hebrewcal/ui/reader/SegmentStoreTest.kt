@@ -58,4 +58,13 @@ class SegmentStoreTest {
         store.dayIfUnknown(day.plusDays(1))   // already known: unchanged
         assertEquals(day, store.day)
     }
+
+    @Test fun droppingASegmentForgetsOnlyThatOne() {
+        val store = SegmentStore<Shown>()
+        store.onDay(day)
+        store.save(TEHILIM, Shown("tehillim", 1)); store.save(DAF, Shown("daf", 2))
+        store.drop(TEHILIM)
+        assertNull(store.restore(TEHILIM))
+        assertEquals(Shown("daf", 2), store.restore(DAF))
+    }
 }

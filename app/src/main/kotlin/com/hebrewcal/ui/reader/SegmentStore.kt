@@ -29,6 +29,9 @@ internal class SegmentStore<T> {
 
     fun save(pick: LearningPick, value: T) { saved[pick] = value }
 
+    /** Forgets [pick]'s saved content (it is starting over). */
+    fun drop(pick: LearningPick) { saved.remove(pick) }
+
     fun restore(pick: LearningPick): T? = saved[pick]
 }
 

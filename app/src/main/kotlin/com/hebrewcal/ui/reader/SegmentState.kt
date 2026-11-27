@@ -4,13 +4,12 @@ import com.hebrewcal.data.LearningPick
 
 /**
  * Which learning segments the reader's toggle shows ([picks], in pick order) and which one is
- * selected ([active], always one of [picks] or null). [failedPicks] are segments whose last load
- * failed; a failure belongs to that segment alone, every segment stays selectable.
+ * selected ([active], always one of [picks] or null). Every segment stays selectable, a failed one
+ * included (choosing it again retries).
  */
 class SegmentState(
     val picks: List<LearningPick>,
-    active: LearningPick?,
-    private val failedPicks: Set<LearningPick> = emptySet()
+    active: LearningPick?
 ) {
     val active: LearningPick? = active?.takeIf { it in picks }
 
@@ -25,26 +24,20 @@ class SegmentState(
             active in newPicks -> active
             else -> newPicks.getOrNull(picks.indexOf(active)) ?: newPicks.lastOrNull()
         }
-        return SegmentState(newPicks, next, failedPicks)
+        return SegmentState(newPicks, next)
     }
 
     /** Selects [pick]; a pick not in [picks] leaves the selection as it is. */
     fun select(pick: LearningPick): SegmentState =
-        if (pick in picks) SegmentState(picks, pick, failedPicks) else this
+        if (pick in picks) SegmentState(picks, pick) else this
 
     /** The content on screen is segment [pick]'s: it is selected when picked, else nothing is. */
-    fun showing(pick: LearningPick?): SegmentState = SegmentState(picks, pick, failedPicks)
-
-    /** Records how the last load of [pick] went. */
-    fun withResult(pick: LearningPick, ok: Boolean): SegmentState =
-        SegmentState(picks, active, if (ok) failedPicks - pick else failedPicks + pick)
-
-    fun failed(pick: LearningPick): Boolean = pick in failedPicks
+    fun showing(pick: LearningPick?): SegmentState = SegmentState(picks, pick)
 
     override fun equals(other: Any?): Boolean =
-        other is SegmentState && other.picks == picks && other.active == active && other.failedPicks == failedPicks
+        other is SegmentState && other.picks == picks && other.active == active
 
-    override fun hashCode(): Int = (picks.hashCode() * 31 + active.hashCode()) * 31 + failedPicks.hashCode()
+    override fun hashCode(): Int = picks.hashCode() * 31 + active.hashCode()
 
     companion object {
         private val CHITAS_ORDER = listOf(LearningPick.PORTION, LearningPick.TEHILIM, LearningPick.TANYA)

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hebrewcal.data.DafSequence
 import com.hebrewcal.data.NavBooks
 import com.hebrewcal.data.TorahNavigation
 import com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter
@@ -158,12 +159,13 @@ private fun NavGoButton(onGo: () -> Unit) {
 }
 
 /** Which book family the navigator dials through. */
-internal enum class NavKind { TORAH, TEHILLIM, PROPHETS, TANYA }
+internal enum class NavKind { TORAH, TEHILLIM, PROPHETS, TANYA, TALMUD }
 
 /**
  * Semi-transparent navigation overlay. Tehillim: a rotary dial over chapters 1-150. Torah: pick a
  * book, then dial a chapter or choose a parsha. Prophets (haftarah) and Tanya: pick a group/book or
- * a part, then dial a chapter. [startRef] is where the reader is (or, failing that, today's
+ * a part, then dial a chapter. Talmud (Daf Yomi): pick a seder and a tractate, then dial a daf (a
+ * chapter for the Mishnah and Yerushalmi stand-ins). [startRef] is where the reader is (or, failing that, today's
  * portion), so the dial opens near what the user is reading.
  */
 @Composable
@@ -189,6 +191,10 @@ internal fun NavDialOverlay(
     var prophetIdx by rememberSaveable { mutableStateOf(prophetStart?.second ?: 0) }
     val tanyaStart = remember(startRef) { startRef?.let { NavBooks.locateTanya(it) } }
     var partIdx by rememberSaveable { mutableStateOf(tanyaStart?.first ?: 0) }
+
+    val dafStart = remember(startRef) { startRef?.let { NavBooks.locateDaf(it) } }
+    var sederIdx by rememberSaveable { mutableStateOf(dafStart?.first ?: 0) }
+    var masechetIdx by rememberSaveable { mutableStateOf(dafStart?.second ?: 0) }
 
     Box(
         Modifier.fillMaxSize().background(Color(0xB3000000))
@@ -267,6 +273,43 @@ internal fun NavDialOverlay(
                     key(partIdx) {
                         RotaryDial(min = 1, max = part.chapters, initial = startCh, label = { num(it) }) { ch ->
                             onPick("tanya", NavBooks.tanyaRef(part, ch), if (hebrew) "${part.he} פרק ${num(ch)}" else "${part.en} $ch", emptyList())
+                        }
+                    }
+                }
+                NavKind.TALMUD -> {
+                    val sedarim = NavBooks.TALMUD
+                    BooksRow(sedarim.map { if (hebrew) it.he else it.en }, sederIdx) { sederIdx = it; masechetIdx = 0 }
+                    Spacer(Modifier.height(8.dp))
+                    val masechtot = sedarim[sederIdx].books
+                    masechtot.chunked(4).forEachIndexed { r, rowBooks ->
+                        Row(Modifier.fillMaxWidth().padding(top = if (r == 0) 0.dp else 4.dp)) {
+                            rowBooks.forEachIndexed { c, bk ->
+                                val i = r * 4 + c
+                                NavChip(
+                                    if (hebrew) bk.he else bk.en, active = i == masechetIdx,
+                                    modifier = Modifier.weight(1f), fontSize = 13.sp, horizontalPadding = 2.dp
+                                ) { masechetIdx = i }
+                            }
+                            repeat(4 - rowBooks.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    val mb = masechtot[masechetIdx.coerceIn(0, masechtot.size - 1)]
+                    val bavli = !mb.ref.startsWith("Mishnah ") && !mb.ref.startsWith("Jerusalem Talmud ")
+                    val startN = if (dafStart != null && dafStart.first == sederIdx && dafStart.second == masechetIdx)
+                        startRef?.drop(mb.ref.length)?.trim()?.takeWhile { it.isDigit() }?.toIntOrNull() ?: mb.first
+                    else mb.first
+                    key(sederIdx, masechetIdx) {
+                        RotaryDial(min = mb.first, max = mb.chapters, initial = startN, label = { num(it) }) { n ->
+                            val indices = DafSequence.indicesFor(NavBooks.talmudRef(mb, n))
+                            if (indices != null) {
+                                val title = when {
+                                    bavli -> if (hebrew) "${mb.he} ${num(n)}" else "${mb.en} $n"
+                                    mb.ref.startsWith("Mishnah ") -> if (hebrew) "משנה ${mb.he} פרק ${num(n)}" else "Mishnah ${mb.en} $n"
+                                    else -> if (hebrew) "ירושלמי ${mb.he} פרק ${num(n)}" else "Yerushalmi ${mb.en} $n"
+                                }
+                                onPick("daf", "${indices.first}-${indices.last}", title, emptyList())
+                            }
                         }
                     }
                 }

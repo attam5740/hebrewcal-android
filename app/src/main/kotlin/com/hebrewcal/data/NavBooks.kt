@@ -7,7 +7,7 @@ package com.hebrewcal.data
  */
 object NavBooks {
     /** [ref] is the Sefaria book name: chapters are "ref.N" for the Prophets and "ref N" for Tanya. */
-    data class Book(val en: String, val he: String, val ref: String, val chapters: Int)
+    data class Book(val en: String, val he: String, val ref: String, val chapters: Int, val first: Int = 1)
     data class Group(val en: String, val he: String, val books: List<Book>)
 
     private fun b(en: String, he: String, chapters: Int, ref: String = en) = Book(en, he, ref, chapters)
@@ -36,6 +36,49 @@ object NavBooks {
         Book("Iggeret HaKodesh", "אגרת הקודש", "Tanya, Part IV; Iggeret HaKodesh", 32),
         Book("Kuntres Acharon", "קונטרס אחרון", "Tanya, Part V; Kuntres Acharon", 9)
     )
+
+    private val SEDARIM = listOf(
+        Triple("Zeraim", "זרעים", listOf("Berakhot")),
+        Triple("Moed", "מועד", listOf(
+            "Shabbat", "Eruvin", "Pesachim", "Shekalim", "Yoma", "Sukkah", "Beitzah", "Rosh Hashanah",
+            "Taanit", "Megillah", "Moed Katan", "Chagigah"
+        )),
+        Triple("Nashim", "נשים", listOf("Yevamot", "Ketubot", "Nedarim", "Nazir", "Sotah", "Gittin", "Kiddushin")),
+        Triple("Nezikin", "נזיקין", listOf(
+            "Bava Kamma", "Bava Metzia", "Bava Batra", "Sanhedrin", "Makkot", "Shevuot", "Avodah Zarah", "Horayot"
+        )),
+        Triple("Kodashim", "קדשים", listOf(
+            "Zevachim", "Menachot", "Chullin", "Bekhorot", "Arakhin", "Temurah", "Keritot", "Meilah",
+            "Kinnim", "Tamid", "Middot"
+        )),
+        Triple("Taharot", "טהרות", listOf("Niddah"))
+    )
+
+    /**
+     * The Talmud by seder, from the [DafSequence] units. A [Book.ref] is the prefix of a calendar ref
+     * ([talmudRef]); [Book.first]..[Book.chapters] is its dial: dafim for a Bavli tractate (2..34
+     * for Arakhin, 25..33 for Tamid), chapters for the Mishnah and Yerushalmi stand-ins.
+     */
+    val TALMUD: List<Group> = SEDARIM.map { (en, he, titles) ->
+        Group(en, he, titles.map { t ->
+            val u = DafSequence.units.getValue(t)
+            Book(u.title, u.he, u.ref, u.last, u.first)
+        })
+    }
+
+    /** The ref of dial value [n] of [book]: "Arakhin 10" (a whole daf), "Mishnah Kinnim 2". */
+    fun talmudRef(book: Book, n: Int) = "${book.ref} $n"
+
+    /** Where a Daf ref ("Arakhin 10a", "Mishnah Kinnim 2:1-3:1") lies: seder index, masechet index in it. */
+    fun locateDaf(ref: String): Pair<Int, Int>? {
+        val r = ref.trim()
+        TALMUD.forEachIndexed { g, group ->
+            group.books.forEachIndexed { i, bk ->
+                if (r.startsWith(bk.ref) && (r.length == bk.ref.length || r[bk.ref.length] == ' ')) return g to i
+            }
+        }
+        return null
+    }
 
     fun prophetRef(book: Book, chapter: Int) = "${book.ref}.$chapter"
     fun tanyaRef(part: Book, chapter: Int) = "${part.ref} $chapter"
