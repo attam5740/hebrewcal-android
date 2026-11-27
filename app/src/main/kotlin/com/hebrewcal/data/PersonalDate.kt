@@ -3,6 +3,9 @@ package com.hebrewcal.data
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonArray
 
 /** What a [PersonalDate] marks. */
 @Serializable
@@ -35,16 +38,38 @@ data class PersonalDate(
 
 /** Storage format for the entry list: one JSON array in a single preference string. */
 object PersonalDates {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val format = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(PersonalDate.serializer())
 
-    /** The stored entries, or an empty list when [json] is null or unreadable. */
-    fun decode(json: String?): List<PersonalDate> {
-        if (json.isNullOrBlank()) return emptyList()
-        return runCatching { this.json.decodeFromString(serializer, json) }.getOrDefault(emptyList())
+    /** The entries in [stored] that can be read; an unreadable element is skipped, not the whole list. */
+    fun decode(stored: String?): List<PersonalDate> = split(stored)?.first ?: emptyList()
+
+    fun encode(list: List<PersonalDate>): String = format.encodeToString(serializer, list)
+
+    /**
+     * [stored] with [transform] applied to its readable entries. Elements that fail to decode (say,
+     * written by a newer version) are kept verbatim, so editing never destroys them. Returns null,
+     * meaning "do not overwrite", when [stored] is non-blank but not a JSON array.
+     */
+    fun edit(stored: String?, transform: (List<PersonalDate>) -> List<PersonalDate>): String? {
+        val (entries, unreadable) = split(stored) ?: return null
+        val kept = format.encodeToJsonElement(serializer, transform(entries)).jsonArray
+        return JsonArray(kept + unreadable).toString()
     }
 
-    fun encode(list: List<PersonalDate>): String = json.encodeToString(serializer, list)
+    /** Readable entries and the raw undecodable elements, or null if [stored] is non-blank and not an array. */
+    private fun split(stored: String?): Pair<List<PersonalDate>, List<JsonElement>>? {
+        if (stored.isNullOrBlank()) return emptyList<PersonalDate>() to emptyList()
+        val array = runCatching { format.parseToJsonElement(stored).jsonArray }.getOrNull() ?: return null
+        val entries = mutableListOf<PersonalDate>()
+        val unreadable = mutableListOf<JsonElement>()
+        for (element in array) {
+            runCatching { format.decodeFromJsonElement(PersonalDate.serializer(), element) }
+                .onSuccess { entries += it }
+                .onFailure { unreadable += element }
+        }
+        return entries to unreadable
+    }
 }
 
 /** Comma-separated `"<id>@<hebrewYear>"` keys, as stored for silenced and alerted occurrences. */

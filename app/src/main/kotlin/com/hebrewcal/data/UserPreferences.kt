@@ -345,17 +345,19 @@ class UserPreferencesRepository(private val context: Context) {
     /** Adds [d], or replaces the entry with the same id. */
     suspend fun savePersonalDate(d: PersonalDate) {
         context.dataStore.edit { prefs ->
-            val current = PersonalDates.decode(prefs[PreferenceKeys.PERSONAL_DATES])
-            val next = if (current.any { it.id == d.id }) current.map { if (it.id == d.id) d else it } else current + d
-            prefs[PreferenceKeys.PERSONAL_DATES] = PersonalDates.encode(next)
+            val next = PersonalDates.edit(prefs[PreferenceKeys.PERSONAL_DATES]) { current ->
+                if (current.any { it.id == d.id }) current.map { if (it.id == d.id) d else it } else current + d
+            } ?: return@edit // unreadable stored value: never overwrite it
+            prefs[PreferenceKeys.PERSONAL_DATES] = next
         }
     }
 
     /** Removes the entry [id] along with its silenced and alerted occurrences. */
     suspend fun deletePersonalDate(id: String) {
         context.dataStore.edit { prefs ->
-            val next = PersonalDates.decode(prefs[PreferenceKeys.PERSONAL_DATES]).filterNot { it.id == id }
-            prefs[PreferenceKeys.PERSONAL_DATES] = PersonalDates.encode(next)
+            val next = PersonalDates.edit(prefs[PreferenceKeys.PERSONAL_DATES]) { current -> current.filterNot { it.id == id } }
+                ?: return@edit // unreadable stored value: never overwrite it
+            prefs[PreferenceKeys.PERSONAL_DATES] = next
             for (key in listOf(PreferenceKeys.PERSONAL_SILENCED, PreferenceKeys.PERSONAL_ALERTED)) {
                 val kept = decodeOccurrenceKeys(prefs[key]).filterNot { it.startsWith("$id@") }.toSet()
                 prefs[key] = encodeOccurrenceKeys(kept)
