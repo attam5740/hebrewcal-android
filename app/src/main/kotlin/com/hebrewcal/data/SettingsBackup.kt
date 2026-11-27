@@ -48,6 +48,17 @@ object SettingsBackup {
     }.toString()
 
     /** Throws on anything that is not a Hebrew Calendar settings file. */
+    /** Personal-date preference names; a backup from before personal dates existed must not wipe them. */
+    private val PERSONAL_KEYS = listOf("personal_dates", "personal_silenced", "personal_alerted")
+
+    /**
+     * What a restore leaves in the store: the file's [imported] values, plus the [existing] personal-date
+     * values when the file has no "personal_dates" (an older backup).
+     */
+    fun restoredValues(existing: Map<String, Any>, imported: Map<String, Any>): Map<String, Any> =
+        if ("personal_dates" in imported) imported
+        else imported + existing.filterKeys { it in PERSONAL_KEYS }
+
     fun fromJson(json: String): Map<String, Any> {
         val root = Json.parseToJsonElement(json).jsonObject
         val app = (root["app"] as? JsonPrimitive)?.content

@@ -43,4 +43,21 @@ class SettingsBackupTest {
     fun emptySettingsAreValid() {
         assertEquals(emptyMap<String, Any>(), SettingsBackup.fromJson(SettingsBackup.toJson(emptyMap())))
     }
+
+    @Test
+    fun oldBackupKeepsExistingPersonalDates() {
+        val existing = mapOf<String, Any>("personal_dates" to "x", "personal_silenced" to "a@1", "personal_alerted" to "b@2", "language" to "ENGLISH")
+        val old = mapOf<String, Any>("language" to "HEBREW")
+        assertEquals(
+            mapOf<String, Any>("language" to "HEBREW", "personal_dates" to "x", "personal_silenced" to "a@1", "personal_alerted" to "b@2"),
+            SettingsBackup.restoredValues(existing, old)
+        )
+    }
+
+    @Test
+    fun newBackupReplacesPersonalDates() {
+        val existing = mapOf<String, Any>("personal_dates" to "x", "personal_alerted" to "b@2")
+        val new = mapOf<String, Any>("personal_dates" to "y")
+        assertEquals(new, SettingsBackup.restoredValues(existing, new))
+    }
 }

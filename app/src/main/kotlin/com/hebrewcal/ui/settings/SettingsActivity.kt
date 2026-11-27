@@ -38,7 +38,7 @@ class SettingsActivity : ComponentActivity() {
             HebrewCalendarTheme {
                 val navController = rememberNavController()
                 // Opened from the day sheet with a Hebrew date: land on a new, pre-filled editor.
-                val initialHebrew = remember { hebrewFromIntent(intent) }
+                var initialHebrew by remember { mutableStateOf(hebrewFromIntent(intent)) }
                 var handedOff by rememberSaveable { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     if (initialHebrew != null && !handedOff) {
@@ -73,10 +73,13 @@ class SettingsActivity : ComponentActivity() {
                     }
                     composable("personal_edit/{id}") { entry ->
                         val id = entry.arguments?.getString("id")?.takeIf { it != "new" }
+                        // The day-sheet date pre-fills only the first new entry.
+                        val prefill = remember { if (id == null) initialHebrew else null }
+                        LaunchedEffect(Unit) { initialHebrew = null }
                         PersonalDateEditor(
                             viewModel     = viewModel,
                             entryId       = id,
-                            initialHebrew = if (id == null) initialHebrew else null,
+                            initialHebrew = prefill,
                             onDone        = { navController.popBackStack() }
                         )
                     }

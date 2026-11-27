@@ -17,25 +17,34 @@ data class AgendaItem(
     enum class Kind { TODAY, BEGINS_TONIGHT, UPCOMING }
 
     /** Identifies this occurrence in the silenced and alerted sets. */
-    val key: String get() = "${entry.id}@$hebrewYear"
+    val key: String get() = keyOf(entry.id, hebrewYear)
+
+    companion object {
+        fun keyOf(entryId: String, hebrewYear: Int): String = "$entryId@$hebrewYear"
+    }
 }
 
 /** Which personal dates and reminders show today, which alerts to post, and their text. */
 object PersonalAgenda {
-    /** [today] civil date; [afterNightfall] true once tzet has passed (yahrzeit "begins tonight" for tomorrow's). */
-    fun items(entries: List<PersonalDate>, today: LocalDate, afterNightfall: Boolean, silenced: Set<String>): List<AgendaItem> =
-        entries.mapNotNull { entry ->
-            val (year, date) = PersonalCalendar.next(entry, today)
-            val away = (date.toEpochDay() - today.toEpochDay()).toInt()
+    /**
+     * [today] civil date; [afterNightfall] true once tzet has passed. Then the Hebrew day has already turned, so
+     * an occurrence on the civil [today] is over, and tomorrow's is today's (a yahrzeit shows "begins tonight").
+     */
+    fun items(entries: List<PersonalDate>, today: LocalDate, afterNightfall: Boolean, silenced: Set<String>): List<AgendaItem> {
+        val hebrewToday = if (afterNightfall) today.plusDays(1) else today
+        return entries.mapNotNull { entry ->
+            val (year, date) = PersonalCalendar.next(entry, hebrewToday)
+            val away = (date.toEpochDay() - hebrewToday.toEpochDay()).toInt()
             val lead = entry.leadDays
             val kind = when {
+                away == 0 && afterNightfall && entry.occasion == Occasion.YAHRZEIT -> AgendaItem.Kind.BEGINS_TONIGHT
                 away == 0 -> AgendaItem.Kind.TODAY
-                away == 1 && entry.occasion == Occasion.YAHRZEIT && afterNightfall -> AgendaItem.Kind.BEGINS_TONIGHT
-                lead != null && away <= lead && "${entry.id}@$year" !in silenced -> AgendaItem.Kind.UPCOMING
+                lead != null && away <= lead && AgendaItem.keyOf(entry.id, year) !in silenced -> AgendaItem.Kind.UPCOMING
                 else -> return@mapNotNull null
             }
             item(entry, year, date, away, kind)
         }.sortedWith(compareBy({ it.date }, { it.entry.name }))
+    }
 
     /**
      * Items to alert for now: upcoming ones in their reminder window (the first day it is seen, so an entry

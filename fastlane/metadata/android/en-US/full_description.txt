@@ -1,57 +1,55 @@
-Hebrew Calendar displays the current Hebrew date as a persistent lockscreen notification and home screen widget, with Jewish calendar information and optional halachic prayer times.
+Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notification and home screen widget, with Jewish calendar information and optional halachic prayer times.
 
 <b>Calendar</b>
 • Hebrew date in Hebrew script (כ״ב ניסן תשפ״ו) or English transliteration
 • Jewish holidays — Yom Tov, Chol HaMoed, Rosh Chodesh, fast days, and minor holidays
 • Fast days show start and end times
-• Shabbat label with weekly Torah portion (parsha)
+• Shabbat label with the parsha and haftarah
 • Omer count during the 49 days between Pesach and Shavuot
+• Chanukah candle count for each of the eight days
 • Diaspora and Israel holiday modes
 
 <b>Calendar screen</b>
 • Full month grid, Hebrew or Gregorian, both dates in every cell
-• Tap a day for its details: holidays, fast start/end times, and zmanim for that date
+• Tap a day for holidays, fast times, and zmanim for that date
 • Links from the day sheet open the parsha, haftarah, and daily Tehillim directly in the reader
 • Tap the month heading to jump to any month and year
 
 <b>Shabbat &amp; Yom Tov</b>
-• Candle-lighting time with a live countdown on Friday and Erev Yom Tov (18, 20, 30, or 40 minutes before sunset)
+• Candle-lighting time with a live countdown on Friday and Erev Yom Tov
 • Havdalah time by your chosen opinion: 8.5°, 42 minutes, 50 minutes, or 72 minutes (Rabbeinu Tam)
 • Shabbat Shalom banner on the lockscreen during Shabbat and Yom Tov
 
 <b>Sun, moon &amp; direction</b>
-• Sun arc for today showing where the sun is heading, the time left until sunset, and the current sha'ah zmanit (halachic hour)
+• Sun arc for today with the time left until sunset and the current sha'ah zmanit
 • The moon drawn in its current phase, with its illumination, and the Birkat HaLevana window with its text
-• Jerusalem compass, measured from true north: direction and distance to Jerusalem from your city
+• Jerusalem compass: direction and distance to Jerusalem from your city
 
 <b>Zmanim (Prayer Times)</b>
 • Halachic times calculated by KosherJava — Alot HaShachar, HaNetz, Sof Zman Shema (GRA &amp; MGA), Chatzot, Mincha, Shkiah, Tzet HaKochavim, and more
-• City selected from a built-in database covering hundreds of Jewish communities worldwide
-• Next upcoming zman highlighted in the collapsed notification
+• City chosen from a built-in database of hundreds of Jewish communities
 • 12-hour or 24-hour time format
 
 <b>Torah &amp; Tehillim Reader</b>
-• Learning picks — Tehilim, Parsha, Haftarah, Tanya and Daf Yomi — shown on the widget, notification and day sheet, and downloaded ahead for offline
+• Learning picks — Tehilim, Parsha, Haftarah, Tanya and Daf Yomi — shown on the widget, notification and day sheet
 • Translucent reader overlay with right-to-left flowing text and pinch-to-zoom
-• Nikkud and te'amim toggles; Hebrew or English text (Sefaria editions)
+• Nikkud and te'amim toggles; Hebrew or English text (Sefaria)
 • Tikkun mode: unvocalized STaM sofer script with authentic Torah-scroll line layout (tikkun.io)
 • Parsha shown by chapters or by aliyot, including double portions
 • Customary Elul Tehillim: three additional daily chapters through Yom Kippur
-• One segmented reader: switch each pick's segment on or off from the settings row without leaving it
-• Continuous scrolling — reach the end of a chapter and the next (or previous) loads automatically
-• Navigation dial to jump to any chapter or parsha, with layouts for the Prophets (haftarah) and Tanya
+• Continuous scrolling into the next or previous chapter
+• Navigation dial to jump to any chapter or parsha, including haftarah and Tanya
 • Daf Yomi — today's daf with a tractate and daf navigator; aliyot fold up with today's open
-• Talmud: William Davidson Edition (Koren), CC BY-NC, via Sefaria
-• Offline downloads of upcoming readings on Wi‑Fi (mobile data optional)
+• Talmud: William Davidson Edition (Koren), CC BY-NC
+• Offline downloads of upcoming readings on Wi‑Fi
 
 <b>Personal dates</b>
 • Yahrzeit, Hebrew birthday (bar/bat mitzvah at 13/12) and wedding, entered by Gregorian or Hebrew date; recurs on the Hebrew date
 • Rose dot on calendar and month widget; notified on the day, and the evening before for a yahrzeit
 • Advance reminders you can silence per occurrence
-• Chanukah candle count for each of the eight days
 
 <b>Siddur at prayer times</b>
-• While a prayer's time is open, the notification offers it from your siddur (Ashkenaz, Sefard, Edot HaMizrach, or Chabad): Birchot HaShachar, Shacharit, Mincha, candle lighting, Havdalah, Arvit, Kriat Shema al HaMita
+• While a prayer's time is open, the notification offers it from your siddur (Ashkenaz, Sefard, Edot HaMizrach, Chabad): Birchot HaShachar, Shacharit, Mincha, candle lighting, Havdalah, Arvit, Kriat Shema al HaMita
 
 <b>Display</b>
 • Persistent lockscreen notification — always visible without unlocking

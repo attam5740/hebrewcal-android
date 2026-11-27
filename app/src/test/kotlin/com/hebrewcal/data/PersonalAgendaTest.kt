@@ -151,4 +151,20 @@ class PersonalAgendaTest {
         val summary = PersonalAgenda.collapsedSummary(withToday, false)!!
         assertTrue(summary.startsWith("Yahrzeit: A"))
     }
+
+    @Test fun yahrzeitDayAfterNightfallIsOver() {
+        val e = entry(lead = null)
+        val d = occ(e, 5787)
+        assertTrue(PersonalAgenda.items(listOf(e), d, true, emptySet()).isEmpty())
+        assertEquals(AgendaItem.Kind.TODAY, PersonalAgenda.items(listOf(e), d, false, emptySet()).single().kind)
+    }
+
+    @Test fun eveOfBirthdayAfterNightfallIsToday() {
+        val e = entry(occasion = Occasion.BIRTHDAY, sex = Sex.MALE, year = 5770, lead = 7)
+        val d = occ(e, 5787)
+        val eve = PersonalAgenda.items(listOf(e), d.minusDays(1), true, emptySet()).single()
+        assertEquals(AgendaItem.Kind.TODAY, eve.kind)
+        assertEquals(0, eve.daysAway)
+        assertEquals(AgendaItem.Kind.UPCOMING, PersonalAgenda.items(listOf(e), d.minusDays(1), false, emptySet()).single().kind)
+    }
 }

@@ -450,10 +450,12 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun exportSettingsJson(): String =
         SettingsBackup.toJson(context.dataStore.data.first().asMap().mapKeys { it.key.name })
 
-    /** Replaces all settings with the file's contents. Returns how many were restored. */
+    /** Replaces all settings with the file's contents (keeping personal dates an older file lacks). Returns how many were restored. */
     suspend fun importSettingsJson(json: String): Int {
-        val values = SettingsBackup.fromJson(json)
+        val imported = SettingsBackup.fromJson(json)
+        var values = imported
         context.dataStore.edit { prefs ->
+            values = SettingsBackup.restoredValues(prefs.asMap().mapKeys { it.key.name }, imported)
             prefs.clear()
             values.forEach { (name, v) ->
                 when (v) {
