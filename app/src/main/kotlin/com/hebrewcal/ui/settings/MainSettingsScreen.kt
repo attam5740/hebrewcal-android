@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.hebrewcal.ui.reader.LearningGlyph
 import androidx.core.content.ContextCompat
 import com.hebrewcal.data.*
 
@@ -263,6 +264,8 @@ fun MainSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(checked = checked, onCheckedChange = null)
+                            Spacer(Modifier.width(8.dp))
+                            LearningGlyph(pick, MaterialTheme.colorScheme.onSurface)
                             Spacer(Modifier.width(8.dp))
                             Text("${pick.labelHe} · ${pick.labelEn}", style = MaterialTheme.typography.bodyMedium)
                         }

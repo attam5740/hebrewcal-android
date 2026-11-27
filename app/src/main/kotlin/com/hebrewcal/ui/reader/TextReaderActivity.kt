@@ -97,6 +97,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.geometry.CornerRadius
 import com.hebrewcal.R
+import com.hebrewcal.data.LearningPick
 import com.hebrewcal.data.AliyotPartitioner
 import com.hebrewcal.data.LegBlock
 import com.hebrewcal.data.LegWindow
@@ -236,7 +237,12 @@ class TextReaderActivity : ComponentActivity() {
                         onClose = { finish() }
                     )
                     if (state.mode == "chitas") Box(Modifier.fillMaxWidth().background(Color(0x73181818))) {
-                        ChitasToggle(selected = chitasPart, hebrew = textMode != MODE_EN, onSelect = { chitasPart = it })
+                        // Interim: reader order Chumash, Tehilim, Tanya (index = chitasPart) until the reader takes the user's picks.
+                        val chitasPicks = listOf(LearningPick.PORTION, LearningPick.TEHILIM, LearningPick.TANYA)
+                        LearningToggle(
+                            picks = chitasPicks, selected = chitasPicks.getOrNull(chitasPart), hebrew = textMode != MODE_EN,
+                            onSelect = { chitasPart = chitasPicks.indexOf(it) }
+                        )
                     }
                     WeekBanner(
                         week.parsha, hebrewUi,

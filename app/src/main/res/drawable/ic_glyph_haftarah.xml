@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Haftarah: one-roller scroll with a curled sheet end. 24x24 viewport centred at 12,12; same geometry as drawHaftarah. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M7,7.8 L7,16.2" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:fillColor="#00000000"/>
+    <path android:pathData="M7,7.8 L7,5.7 M7,16.2 L7,18.3" android:strokeColor="#FFFFFFFF" android:strokeWidth="0.9" android:strokeLineCap="round" android:fillColor="#00000000"/>
+    <path android:pathData="M7.4,8.7 L17.2,8.7 L17.2,15.3 L7.4,15.3 Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.0" android:fillColor="#00000000"/>
+    <path android:pathData="M17.2,13.6 A1.2,1.2 0 0 1 17.2,16" android:strokeColor="#FFFFFFFF" android:strokeWidth="0.9" android:fillColor="#00000000"/>
+    <path android:pathData="M9.2,10.6 L14.8,10.6 M9.2,12.2 L14.8,12.2 M9.2,13.8 L14.8,13.8" android:strokeColor="#FFFFFFFF" android:strokeWidth="0.6" android:fillColor="#00000000"/>
+</vector>
