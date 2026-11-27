@@ -2,6 +2,10 @@ package com.hebrewcal.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
@@ -39,7 +43,7 @@ class SefariaRepository(context: Context) {
         .getInstance("SHA-1").digest(page.toByteArray()).joinToString("") { "%02x".format(it) } + ".json")
 
     /** One Wikisource page is fetched (and cached) once; each section ref slices it. */
-    private fun fetchWikisource(ref: String, cacheFirst: Boolean): Result<SefariaText> {
+    private suspend fun fetchWikisource(ref: String, cacheFirst: Boolean): Result<SefariaText> {
         val file = wikisourceCacheFile(WikisourceText.page(ref))
         val heading = WikisourceText.heading(ref)
         if (cacheFirst && file.exists()) runCatching { WikisourceText.toSefariaText(WikisourceText.extract(file.readText()), heading) }
@@ -178,7 +182,12 @@ class SefariaRepository(context: Context) {
         if (!tmp.renameTo(this)) { tmp.delete(); writeText(text) }
     }
 
-    private fun httpGet(spec: String): String {
+    /**
+     * A blocking GET that stops when its coroutine is cancelled (e.g. a caller's `withTimeoutOrNull`):
+     * the read runs interruptibly, and the connection is disconnected on cancellation so a socket
+     * blocked in connect or read fails at once instead of waiting out its 10s/15s timeout.
+     */
+    private suspend fun httpGet(spec: String): String = coroutineScope {
         val conn = (URL(spec).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 10_000
@@ -187,10 +196,14 @@ class SefariaRepository(context: Context) {
             // Wikimedia asks API clients to identify themselves.
             setRequestProperty("User-Agent", "HebrewCalendar (https://github.com/attam5740/hebrewcal-android)")
         }
+        val watcher = launch { try { awaitCancellation() } finally { conn.disconnect() } }
         try {
-            if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
-            return conn.inputStream.bufferedReader().use { it.readText() }
+            runInterruptible(Dispatchers.IO) {
+                if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+                conn.inputStream.bufferedReader().use { it.readText() }
+            }
         } finally {
+            watcher.cancel()
             conn.disconnect()
         }
     }
