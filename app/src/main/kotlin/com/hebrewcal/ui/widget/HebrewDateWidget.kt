@@ -20,7 +20,11 @@ import androidx.glance.text.*
 import androidx.glance.unit.ColorProvider
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.glance.LocalSize
+import androidx.glance.appwidget.SizeMode
+import com.hebrewcal.ui.reader.glyphRes
 import com.hebrewcal.R
 import com.hebrewcal.data.*
 import com.hebrewcal.data.TehillimSchedule
@@ -32,12 +36,51 @@ import kotlinx.coroutines.CancellationException
 import java.util.*
 
 private const val TAG = "HebrewCalWidget"
+private val SMALL_SIZE = DpSize(100.dp, 100.dp)
+private val LARGE_SIZE = DpSize(220.dp, 180.dp)
+
+/**
+ * Each picked segment with today's label (null = nothing to show today, glyph only), in pick order.
+ * Resolved like the notification's items; fetches are cached per date, so offline falls back to glyph-only.
+ */
+private suspend fun learningLabelsFor(
+    context: Context, prefs: UserPreferences, dateInfo: HebrewDateInfo, advanced: java.time.LocalDate, hebrew: Boolean
+): Map<LearningPick, String?> {
+    val picks = prefs.orderedPicks()
+    if (picks.isEmpty()) return emptyMap()
+    val repo = SefariaRepository(context)
+    val diaspora = prefs.location == CalendarLocation.DIASPORA
+    val weekly = if (LearningPick.PORTION in picks || LearningPick.HAFTARAH in picks)
+        repo.parshaFor(ChitasSchedule.parshaDateFor(advanced), diaspora).getOrNull() else null
+    val daily = if (LearningPick.TANYA in picks || LearningPick.DAF in picks)
+        repo.dayFor(advanced, diaspora).getOrNull() else null
+    val tomorrow = if (LearningPick.TANYA in picks && !daily?.tanyaRef.isNullOrBlank())
+        repo.dayFor(advanced.plusDays(1), diaspora).getOrNull() else null
+    return picks.associateWith { pick ->
+        runCatching {
+            if (pick == LearningPick.TEHILIM) {
+                ReaderButtons.tehillimLabel(TehillimSchedule.portionFor(dateInfo.hebrewDayNumber, dateInfo.daysInMonth), hebrew)
+            } else {
+                val portion = SegmentPortions.portion(
+                    pick, advanced, dateInfo.hebrewDayNumber, dateInfo.daysInMonth, weekly, daily, tomorrow, "", hebrew
+                )
+                LearningItems.referenceFor(pick, portion, hebrew)?.title
+            }
+        }.onFailure { Log.e(TAG, "label failed for $pick", it) }.getOrNull()
+    }
+}
 
 // provideGlance's runCatching only guards data prep; a throw during composition or
 // RemoteViews translation would otherwise surface as the system "Can't load widget"
 // placeholder. Glance 1.0.0 exposes errorUiLayout as a (final, internal) constructor
 // parameter rather than an overridable property, so the fallback layout is passed up.
 class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
+
+    /**
+     * Two size classes: SMALL (width < 220dp or height < 180dp) shows glyph-only picks, LARGE adds labels.
+     * Glance picks the largest listed size that fits, so anything short of [LARGE_SIZE] resolves to SMALL.
+     */
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL_SIZE, LARGE_SIZE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val prefsRepo  = UserPreferencesRepository(context)
@@ -95,26 +138,17 @@ class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) 
 
             val hebrew = prefs.language == CalendarLanguage.HEBREW
             // Pill data is best-effort: a failure here must never take the widget down.
-            val portion = runCatching {
-                TehillimSchedule.portionFor(dateInfo.hebrewDayNumber, dateInfo.daysInMonth)
-            }.onFailure { Log.e(TAG, "tehillim portion failed", it) }.getOrNull()
-            val tehillimLabel = if (prefs.showTehillimButton && portion != null) {
-                runCatching { ReaderButtons.tehillimLabel(portion, hebrew) }
-                    .onFailure { Log.e(TAG, "tehillim label failed", it) }.getOrNull()
-            } else null
-            val parshaLabel = if (prefs.showParshaButton) {
-                runCatching {
-                    calRepo.upcomingParshaName(now, prefs.location, prefs.language)
-                        ?.let { ReaderButtons.parshaLabel(it, hebrew) }
-                }.onFailure { Log.e(TAG, "parsha label failed", it) }.getOrNull()
-            } else null
-            val chitasLabel = if (prefs.chitasButtonOn) (if (hebrew) "חת״ת" else "Chitas") else null
             val chitasDate = chitasAdvancedDate(now, timeZone, tzetToday)
             val diaspora = prefs.location == CalendarLocation.DIASPORA
             val elulRef = if (prefs.showElulTehillim) {
                 runCatching { ElulTehillim.portionFor(dateInfo.jewishMonth, dateInfo.hebrewDayNumber)?.sefariaRef }
                     .onFailure { Log.e(TAG, "elul portion failed", it) }.getOrNull()
             } else null
+            val learningLabels = runCatching {
+                learningLabelsFor(context, prefs, dateInfo, java.time.LocalDate.parse(chitasDate), hebrew)
+            }.onFailure { if (it is CancellationException) throw it }
+                .onFailure { Log.e(TAG, "learning labels failed", it) }
+                .getOrDefault(prefs.orderedPicks().associateWith { null })
 
             // Same banner as the lockscreen notification; best-effort like the pill data.
             val shabbatBanner = if (prefs.showShabbatBanner &&
@@ -140,13 +174,10 @@ class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) 
                     dateInfo      = dateInfo,
                     zmanimData    = zmanimData,
                     prefs         = prefs,
-                    tehillimLabel = tehillimLabel,
-                    tehillimRef   = portion?.sefariaRef ?: "",
-                    parshaLabel   = parshaLabel,
+                    learningLabels = learningLabels,
                     diaspora      = diaspora,
                     elulRef       = elulRef ?: "",
-                    chitasLabel   = chitasLabel,
-                    chitasDate    = chitasDate,
+                    advancedDate  = chitasDate,
                     shabbatBanner = shabbatBanner
                 )
             }
@@ -184,13 +215,10 @@ fun HebrewDateWidgetContent(
     dateInfo: HebrewDateInfo,
     zmanimData: ZmanimData?,
     prefs: UserPreferences,
-    tehillimLabel: String?,
-    tehillimRef: String,
-    parshaLabel: String?,
+    learningLabels: Map<LearningPick, String?>,
     diaspora: Boolean,
     elulRef: String = "",
-    chitasLabel: String? = null,
-    chitasDate: String = "",
+    advancedDate: String = "",
     shabbatBanner: String? = null
 ) {
     val goldColor      = ColorProvider(Color(0xFFD4AF37))
@@ -294,56 +322,40 @@ fun HebrewDateWidgetContent(
             }
 
             // Glance/RemoteViews containers allow at most 10 children; with all optional
-            // rows enabled the outer Column would exceed that, so the pills live in a
-            // nested Column (which gets its own child budget).
-            if (tehillimLabel != null || parshaLabel != null || chitasLabel != null) Column(horizontalAlignment = Alignment.End) {
-                // No standalone Spacers: Glance 1.0.0 silently drops children beyond its
-                // per-container limit, so each pill carries its own top gap (8dp for the
-                // first visible pill, 4dp for any pill that follows another).
-                val tehillimTop = 8.dp
-                val parshaTop = if (tehillimLabel != null) 4.dp else 8.dp
-                val chitasTop = if (tehillimLabel != null || parshaLabel != null) 4.dp else 8.dp
-                if (tehillimLabel != null) PillRow(R.drawable.ic_glyph_harp, tehillimLabel, tehillimTop, pillColor,
-                    actionStartActivity<TextReaderActivity>(
-                        actionParametersOf(
-                            ActionParameters.Key<String>(TextReaderActivity.EXTRA_MODE) to "tehillim",
-                            ActionParameters.Key<String>(TextReaderActivity.EXTRA_REF) to tehillimRef,
-                            ActionParameters.Key<String>(TextReaderActivity.EXTRA_TITLE) to (tehillimLabel ?: ""),
-                            ActionParameters.Key<String>(TextReaderActivity.EXTRA_LANG) to prefs.language.name,
-                            ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_NIKKUD) to true,
-                            ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_TEAMIM) to false,
-                            ActionParameters.Key<String>(TextReaderActivity.EXTRA_ELUL_REF) to elulRef
-                        )
+            // rows enabled the outer Column would exceed that, so the picks live in a
+            // nested Column / Row (which gets its own child budget).
+            if (learningLabels.isNotEmpty()) {
+                val hebrew = prefs.language == CalendarLanguage.HEBREW
+                fun openPick(pick: LearningPick) = actionStartActivity<TextReaderActivity>(
+                    actionParametersOf(
+                        ActionParameters.Key<String>(TextReaderActivity.EXTRA_MODE) to "learning",
+                        ActionParameters.Key<String>(TextReaderActivity.EXTRA_SEGMENT) to pick.name,
+                        ActionParameters.Key<String>(TextReaderActivity.EXTRA_ADVANCED_DATE) to advancedDate,
+                        ActionParameters.Key<String>(TextReaderActivity.EXTRA_LANG) to prefs.language.name,
+                        ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_DIASPORA) to diaspora,
+                        ActionParameters.Key<String>(TextReaderActivity.EXTRA_ELUL_REF) to elulRef
                     )
                 )
-                if (parshaLabel != null) PillRow(R.drawable.ic_glyph_scroll, parshaLabel, parshaTop, pillColor,
-                    actionStartActivity<TextReaderActivity>(
-                                actionParametersOf(
-                                    ActionParameters.Key<String>(TextReaderActivity.EXTRA_MODE) to "parsha",
-                                    ActionParameters.Key<String>(TextReaderActivity.EXTRA_REF) to "",
-                                    ActionParameters.Key<String>(TextReaderActivity.EXTRA_TITLE) to parshaLabel,
-                                    ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_DIASPORA) to diaspora,
-                                    ActionParameters.Key<String>(TextReaderActivity.EXTRA_LANG) to prefs.language.name,
-                                    ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_NIKKUD) to true,
-                                    ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_TEAMIM) to true
-                                )
+                val size = LocalSize.current
+                if (size.width < 220.dp || size.height < 180.dp) {
+                    // SMALL: glyphs only, every pick present.
+                    Row(modifier = GlanceModifier.padding(top = 8.dp)) {
+                        learningLabels.keys.forEach { pick ->
+                            androidx.glance.Image(
+                                provider = ImageProvider(pick.glyphRes()), contentDescription = if (hebrew) pick.labelHe else pick.labelEn,
+                                colorFilter = androidx.glance.ColorFilter.tint(goldColor),
+                                modifier = GlanceModifier.size(width = 16.dp, height = 16.dp).padding(start = 6.dp).clickable(openPick(pick))
                             )
-                )
-                if (chitasLabel != null) PillRow(R.drawable.ic_glyph_menorah, chitasLabel, chitasTop, pillColor,
-                    actionStartActivity<TextReaderActivity>(
-                                actionParametersOf(
-                                    ActionParameters.Key<String>(TextReaderActivity.EXTRA_MODE) to "chitas",
-                                    ActionParameters.Key<String>(TextReaderActivity.EXTRA_REF) to "",
-                                    ActionParameters.Key<String>(TextReaderActivity.EXTRA_TITLE) to chitasLabel,
-                                    ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_DIASPORA) to diaspora,
-                                    ActionParameters.Key<String>(TextReaderActivity.EXTRA_LANG) to prefs.language.name,
-                                    ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_NIKKUD) to true,
-                                    ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_TEAMIM) to false,
-                                    ActionParameters.Key<String>(TextReaderActivity.EXTRA_ELUL_REF) to "",
-                                    ActionParameters.Key<String>(TextReaderActivity.EXTRA_ADVANCED_DATE) to chitasDate
-                                )
-                            )
-                )
+                        }
+                    }
+                } else Column(horizontalAlignment = Alignment.End) {
+                    // No standalone Spacers: Glance silently drops children beyond its per-container
+                    // limit, so each pill carries its own top gap (8dp first, 4dp after).
+                    learningLabels.entries.forEachIndexed { i, (pick, label) ->
+                        PillRow(pick.glyphRes(), label ?: if (hebrew) pick.labelHe else pick.labelEn,
+                            if (i == 0) 8.dp else 4.dp, pillColor, openPick(pick))
+                    }
+                }
             }
         }
     }

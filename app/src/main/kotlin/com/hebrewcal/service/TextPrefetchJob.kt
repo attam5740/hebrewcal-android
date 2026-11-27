@@ -10,6 +10,8 @@ import android.util.Log
 import androidx.work.WorkManager
 import com.hebrewcal.data.CalendarLocation
 import com.hebrewcal.data.ChitasSchedule
+import com.hebrewcal.data.DafSequence
+import com.hebrewcal.data.LearningPick
 import com.hebrewcal.data.PrefetchNetwork
 import com.hebrewcal.data.PrefetchPlanner
 import com.hebrewcal.data.SefariaRepository
@@ -49,12 +51,16 @@ object TextPrefetch {
         var failures = 0
 
         // +1 day covers the halachic rollover at nightfall.
-        val tehillim = PrefetchPlanner.tehillimRefs(JewishDate(), prefs.prefetchTehillimDays + 1, prefs.showElulTehillim)
+        val picks = prefs.orderedPicks()
+        val tehillim = if (LearningPick.TEHILIM in picks)
+            PrefetchPlanner.tehillimRefs(JewishDate(), prefs.prefetchTehillimDays + 1, prefs.showElulTehillim)
+        else emptyList()
         for (ref in tehillim) if (!repo.prefetchText(ref)) failures++
 
         val diaspora = prefs.location == CalendarLocation.DIASPORA
         repo.currentParsha(diaspora) // keeps the reader's undated calendars cache fresh
-        for (date in PrefetchPlanner.shabbatDates(LocalDate.now(), prefs.prefetchParshaWeeks)) {
+        val parshaWeeks = if (LearningPick.PORTION in picks || LearningPick.HAFTARAH in picks) prefs.prefetchParshaWeeks else 0
+        for (date in PrefetchPlanner.shabbatDates(LocalDate.now(), parshaWeeks)) {
             val parsha = repo.parshaFor(date, diaspora).getOrNull()
             if (parsha == null) { failures++; continue }
             if (!repo.prefetchText(parsha.sefariaRef)) failures++
@@ -70,27 +76,41 @@ object TextPrefetch {
             for (ref in refs) { prayerRefs++; if (!repo.prefetchText(ref)) failures++ }
         }
 
-        // Daily Chitas. The aliyot come from the Shabbat's calendars response, the Tanya ref
-        // from the Chitas day's own response; the reader fetches single-aliyah ranges, which
-        // the whole-parsha prefetch above does not cover, so all seven are fetched here.
-        var chitasDays = 0; var tanyaTexts = 0; var tanyaBlank = 0
-        if (prefs.chitasButtonOn) for (offset in 0..prefs.prefetchTehillimDays) {
+        // Today's and tomorrow's reader texts for each picked segment (tomorrow covers the nightfall
+        // rollover). The reader fetches single-aliyah ranges and a Tanya leg range, which the
+        // whole-parsha prefetch above does not cover, so those exact refs are fetched here.
+        var learningRefs = 0
+        suspend fun fetch(ref: String) {
+            if (ref.isBlank()) return
+            learningRefs++
+            if (!repo.prefetchText(ref)) failures++
+        }
+        if (picks.any { it != LearningPick.TEHILIM }) for (offset in 0..1) {
             val day = LocalDate.now().plusDays(offset.toLong())
-            val weekly = repo.parshaFor(ChitasSchedule.parshaDateFor(day), diaspora).getOrNull()
-            val daily = repo.parshaFor(day, diaspora).getOrNull()
-            if (weekly == null || daily == null) { failures++; continue }
-            chitasDays++
-            for (aliyah in weekly.aliyot.take(7)) if (aliyah.isNotBlank() && !repo.prefetchText(aliyah)) failures++
-            if (daily.tanyaRef.isBlank()) { tanyaBlank++; continue }
-            // The same range ref the reader requests (the cache key is the ref string).
-            val tomorrow = repo.parshaFor(day.plusDays(1), diaspora).getOrNull()
-            val leg = ChitasSchedule.tanyaLegRef(daily, tomorrow)
-            if (repo.prefetchText(leg.ref)) tanyaTexts++ else failures++
-            // The reader falls back to the start segment when the range is unavailable.
-            if (leg.ref != daily.tanyaRef && !repo.prefetchText(daily.tanyaRef)) failures++
+            val needsWeekly = LearningPick.PORTION in picks || LearningPick.HAFTARAH in picks
+            val weekly = if (needsWeekly) repo.parshaFor(ChitasSchedule.parshaDateFor(day), diaspora).getOrNull() else null
+            val daily = if (LearningPick.TANYA in picks || LearningPick.DAF in picks) repo.dayFor(day, diaspora).getOrNull() else null
+            if (needsWeekly && weekly == null) failures++
+            if (LearningPick.PORTION in picks) weekly?.aliyot?.take(7)?.forEach { fetch(it) }
+            if (LearningPick.HAFTARAH in picks) weekly?.haftarot?.forEach { fetch(it.dottedRef) }
+            if (LearningPick.TANYA in picks || LearningPick.DAF in picks) {
+                if (daily == null) { failures++; continue }
+                if (LearningPick.TANYA in picks && daily.tanyaRef.isNotBlank()) {
+                    // The same range ref the reader requests (the cache key is the ref string).
+                    val tomorrow = repo.dayFor(day.plusDays(1), diaspora).getOrNull()
+                    val leg = ChitasSchedule.tanyaLegRef(daily, tomorrow)
+                    fetch(leg.ref)
+                    // The reader falls back to the start segment when the range is unavailable.
+                    if (leg.ref != daily.tanyaRef) fetch(daily.tanyaRef)
+                }
+                if (LearningPick.DAF in picks) for (item in daily.dafItems) {
+                    val range = DafSequence.indicesFor(item.ref) ?: continue
+                    for (i in range) fetch(DafSequence.ref(i))
+                }
+            }
         }
 
-        Log.i(TAG, "done: ${tehillim.size} tehillim refs, ${prefs.prefetchParshaWeeks} weeks of parsha, $prayerRefs prayer refs, $chitasDays chitas days, $tanyaTexts tanya texts ($tanyaBlank days without a tanya ref), $failures failures")
+        Log.i(TAG, "done: ${tehillim.size} tehillim refs, ${prefs.prefetchParshaWeeks} weeks of parsha, $prayerRefs prayer refs, $learningRefs learning refs, $failures failures")
         return failures == 0
     }
 

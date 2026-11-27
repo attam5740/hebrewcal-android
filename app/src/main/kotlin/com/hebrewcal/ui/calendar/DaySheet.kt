@@ -39,11 +39,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.hebrewcal.data.AliyotPartitioner
 import com.hebrewcal.data.CalendarLocation
 import com.hebrewcal.data.CelestialArcData
 import com.hebrewcal.data.CelestialCalculator
-import com.hebrewcal.data.ChitasSchedule
+import com.hebrewcal.data.LearningPick
+import com.hebrewcal.data.SegmentPortions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -68,7 +68,7 @@ fun DaySheet(
     val ctx = LocalContext.current
     fun reader(
         mode: String, ref: String, title: String, teamim: Boolean, elul: String = "",
-        aliyot: List<String> = emptyList(), advancedDate: String = ""
+        aliyot: List<String> = emptyList(), advancedDate: String = "", segment: String = ""
     ) =
         Intent(ctx, TextReaderActivity::class.java).apply {
             putExtra(TextReaderActivity.EXTRA_MODE, mode)
@@ -80,6 +80,7 @@ fun DaySheet(
             putExtra(TextReaderActivity.EXTRA_DIASPORA, prefs.location == CalendarLocation.DIASPORA)
             putExtra(TextReaderActivity.EXTRA_ELUL_REF, elul)
             putExtra(TextReaderActivity.EXTRA_ADVANCED_DATE, advancedDate)
+            if (segment.isNotEmpty()) putExtra(TextReaderActivity.EXTRA_SEGMENT, segment)
             putStringArrayListExtra(TextReaderActivity.EXTRA_ALIYOT, ArrayList(aliyot))
         }
 
@@ -191,64 +192,41 @@ fun DaySheet(
                     thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f)
                 )
 
-                val portion = d.tehillim
-                val tehillimLabel = ReaderButtons.tehillimLabel(portion, hebrew)
-                LinkRow(if (hebrew) "תהילים יומי" else "Daily Tehillim", tehillimLabel) {
-                    onOpen(reader("tehillim", portion.sefariaRef, tehillimLabel, false, d.elulRef ?: ""))
-                }
-                when {
-                    d.parshaLoading ->
-                        Text(if (hebrew) "טוען פרשה…" else "Loading parsha…", color = INACTIVE, fontSize = 12.sp)
-                    d.parsha != null -> {
-                        val p = d.parsha
-                        LinkRow(if (hebrew) "פרשה" else "Parsha", if (hebrew) p.nameHe else p.nameEn) {
-                            onOpen(
-                                reader(
-                                    "parsha", p.sefariaRef,
-                                    if (hebrew) "פרשת ${p.nameHe}" else "Parashat ${p.nameEn}", true,
-                                    aliyot = p.aliyot
+                // The user's picks on today; every segment on any other day (the reader resolves
+                // Tanya and Daf for the browsed date itself, so their rows carry no value here).
+                val isToday = d.date == java.time.LocalDate.now()
+                val learnDate = d.date.toString()
+                fun openLearning(pick: LearningPick) = onOpen(
+                    reader("learning", "", if (hebrew) pick.labelHe else pick.labelEn, false, d.elulRef ?: "",
+                        advancedDate = learnDate, segment = pick.name)
+                )
+                val dayParsha = d.parsha
+                SegmentPortions.daySheetRows(prefs.orderedPicks(), isToday).forEach { pick ->
+                    val rowLabel = when (pick) {
+                        LearningPick.TEHILIM -> if (hebrew) "תהילים יומי" else "Daily Tehillim"
+                        LearningPick.PORTION -> if (hebrew) "פרשה" else "Parsha"
+                        LearningPick.HAFTARAH -> if (hebrew) "הפטרה" else "Haftarah"
+                        LearningPick.TANYA -> if (hebrew) "תניא" else "Tanya"
+                        LearningPick.DAF -> if (hebrew) "דף יומי" else "Daf Yomi"
+                    }
+                    when (pick) {
+                        LearningPick.TEHILIM ->
+                            LinkRow(rowLabel, ReaderButtons.tehillimLabel(d.tehillim, hebrew)) { openLearning(pick) }
+                        LearningPick.PORTION, LearningPick.HAFTARAH -> when {
+                            d.parshaLoading ->
+                                Text(if (hebrew) "טוען פרשה…" else "Loading parsha…", color = INACTIVE, fontSize = 12.sp)
+                            dayParsha == null ->
+                                Text(
+                                    if (hebrew) "אין חיבור לאינטרנט" else "No internet connection",
+                                    color = INACTIVE, fontSize = 12.sp
                                 )
-                            )
-                        }
-                        p.haftarot.forEach { h ->
-                            val name = if (hebrew) h.nameHe else h.nameEn
-                            LinkRow(if (hebrew) "הפטרה" else "Haftarah", name) {
-                                onOpen(
-                                    reader(
-                                        "haftarah", h.dottedRef,
-                                        (if (hebrew) "הפטרה · " else "Haftarah · ") + name, true
-                                    )
-                                )
+                            pick == LearningPick.PORTION ->
+                                LinkRow(rowLabel, if (hebrew) dayParsha.nameHe else dayParsha.nameEn) { openLearning(pick) }
+                            else -> dayParsha.haftarot.firstOrNull()?.let { h ->
+                                LinkRow(rowLabel, if (hebrew) h.nameHe else h.nameEn) { openLearning(pick) }
                             }
                         }
-                    }
-                    else ->
-                        Text(
-                            if (hebrew) "אין חיבור לאינטרנט" else "No internet connection",
-                            color = INACTIVE, fontSize = 12.sp
-                        )
-                }
-                if (prefs.chitasButtonOn) {
-                    val chitasLabel = if (hebrew) "חת״ת" else "Chitas"
-                    // The weekly parsha the sheet already loaded is the one Chitas needs: it is
-                    // fetched for nextOrSame(Saturday), which is exactly ChitasSchedule's rule.
-                    val chitasValue = d.parsha?.let { p ->
-                        val cp = ChitasSchedule.portionFor(
-                            d.date, d.info.hebrewDayNumber, d.info.daysInMonth, p
-                        )
-                        (if (hebrew) p.nameHe else p.nameEn) + " · " +
-                            AliyotPartitioner.aliyahName(cp.aliyahIndex - 1, 7, hebrew)
-                    } ?: if (hebrew) "חומש · תהילים · תניא" else "Chumash · Tehillim · Tanya"
-                    LinkRow(chitasLabel, chitasValue) {
-                        // Blank ref: the reader resolves this day's three portions itself, the
-                        // same way the notification and widget buttons do. The date is passed
-                        // so the sheet opens the day being viewed, not today.
-                        onOpen(
-                            reader(
-                                "chitas", "", chitasLabel, false,
-                                advancedDate = d.date.toString()
-                            )
-                        )
+                        LearningPick.TANYA, LearningPick.DAF -> LinkRow(rowLabel, "") { openLearning(pick) }
                     }
                 }
                 HorizontalDivider(

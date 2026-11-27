@@ -94,4 +94,9 @@ class SegmentPortionsTest {
         assertTrue(SegmentPortions.creditFor(listOf(mishnah)).none { it.contains("William Davidson") })
         assertEquals(2, SegmentPortions.creditFor(listOf(bavli, mishnah)).size)
     }
+
+    @Test fun browsedDayShowsAllFive() {
+        assertEquals(LearningPick.entries, SegmentPortions.daySheetRows(listOf(LearningPick.DAF), isToday = false))
+        assertEquals(listOf(LearningPick.DAF), SegmentPortions.daySheetRows(listOf(LearningPick.DAF), isToday = true))
+    }
 }

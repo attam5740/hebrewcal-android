@@ -51,11 +51,6 @@ data class UserPreferences(
 ) {
     /** The chosen picks in pick order (Tehilim, Portion, Haftarah, Tanya, Daf). */
     fun orderedPicks(): List<LearningPick> = LearningPick.values().filter { it in learningPicks }
-
-    // Derived from [learningPicks] until the readers move over (removed with the old switches).
-    val showTehillimButton: Boolean get() = LearningPick.TEHILIM in learningPicks
-    val showParshaButton: Boolean get() = LearningPick.PORTION in learningPicks
-    val chitasButtonOn: Boolean get() = LearningPick.TANYA in learningPicks
 }
 
 enum class CalendarLanguage { HEBREW, ENGLISH }

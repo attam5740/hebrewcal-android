@@ -62,6 +62,10 @@ object SegmentPortions {
         }
     }
 
+    /** The day sheet's learning rows: the user's [picks] for today, all five (in pick order) for any other day. */
+    fun daySheetRows(picks: List<LearningPick>, isToday: Boolean): List<LearningPick> =
+        if (isToday) picks else LearningPick.entries
+
     /**
      * One fetched Daf section as exactly one chapter numbered [index], its verses renumbered 1..k
      * (nested responses are flattened). Null when the response has no text.
