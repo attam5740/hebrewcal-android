@@ -19,7 +19,8 @@ object ReaderWindows {
     private val prophets = prophetBooks.map { it.ref }
 
     fun chapterCount(bookEn: String): Int? =
-        if (bookEn == "Psalms") TorahNavigation.TEHILLIM_CHAPTERS
+        if (bookEn == DafSequence.BOOK) DafSequence.size
+        else if (bookEn == "Psalms") TorahNavigation.TEHILLIM_CHAPTERS
         else TorahNavigation.BOOKS.firstOrNull { it.en == bookEn }?.chapters
             ?: NavBooks.TANYA.firstOrNull { it.ref == bookEn }?.chapters
             ?: prophetBooks.firstOrNull { it.ref == bookEn }?.chapters
@@ -32,7 +33,9 @@ object ReaderWindows {
     }
 
     /** The Sefaria ref of one chapter: "Genesis.3", but "Tanya, Part I; Likkutei Amarim 3" (no dot). */
-    fun refFor(bookEn: String, chapter: Int): String = if (bookEn in tanya) "$bookEn $chapter" else "$bookEn.$chapter"
+    fun refFor(bookEn: String, chapter: Int): String =
+        if (bookEn == DafSequence.BOOK) DafSequence.ref(chapter)
+        else if (bookEn in tanya) "$bookEn $chapter" else "$bookEn.$chapter"
 
     /** Verse counts for the partial-edge test; Sefaria refs mark partial edges with a verse component. */
     fun fromRef(ref: String, text: SefariaText): ReaderWindow {

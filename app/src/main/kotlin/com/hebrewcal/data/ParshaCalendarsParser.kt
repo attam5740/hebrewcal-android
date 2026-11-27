@@ -39,6 +39,19 @@ object ParshaCalendarsParser {
                 )
             }
 
+        val dafItems = items.mapNotNull { it as? JsonObject }
+            .filter { str(it["title"] as? JsonObject, "en") == "Daf Yomi" }
+            .mapNotNull { d ->
+                val r = str(d, "ref") ?: return@mapNotNull null
+                val dv = d["displayValue"] as? JsonObject
+                Reading(
+                    ref = r,
+                    dottedRef = str(d, "url") ?: r.replace(" ", ".").replace(":", "."),
+                    nameEn = str(dv, "en") ?: r,
+                    nameHe = str(dv, "he") ?: r
+                )
+            }
+
         val tanya = items.mapNotNull { it as? JsonObject }
             .firstOrNull { str(it["title"] as? JsonObject, "en") == "Tanya Yomi" }
         val tanyaRef = str(tanya, "ref") ?: ""
@@ -54,7 +67,8 @@ object ParshaCalendarsParser {
             haftarot = haftarot,
             tanyaRef = tanyaRef,
             tanyaLabel = tanyaLabel,
-            tanyaLabelHe = tanyaLabelHe
+            tanyaLabelHe = tanyaLabelHe,
+            dafItems = dafItems
         )
     }
 }

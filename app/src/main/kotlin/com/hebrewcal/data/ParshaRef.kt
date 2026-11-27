@@ -12,5 +12,7 @@ data class ParshaRef(
     val haftarot: List<Reading> = emptyList(),
     val tanyaRef: String = "",
     val tanyaLabel: String = "",
-    val tanyaLabelHe: String = ""
+    val tanyaLabelHe: String = "",
+    /** The day's "Daf Yomi" calendar items, in order (one or two: a daf plus a Mishnah stand-in). */
+    val dafItems: List<Reading> = emptyList()
 )

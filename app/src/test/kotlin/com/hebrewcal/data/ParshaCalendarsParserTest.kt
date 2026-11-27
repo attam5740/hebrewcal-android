@@ -67,4 +67,16 @@ class ParshaCalendarsParserTest {
         assertEquals("Micah.7.18-20", p.haftarot[1].dottedRef)   // dotted form derived when url is absent
         assertEquals("הושע י״ד:ב׳-י׳", p.haftarot[0].nameHe)
     }
+
+    @Test fun dafItemsAreParsedInOrder() {
+        val withDaf = json.replace(
+            """{"title":{"en":"Haftarah","he":"הפטרה"},"ref":"Isaiah 60:1-22"}""",
+            """{"title":{"en":"Daf Yomi"},"ref":"Meilah 22a","displayValue":{"en":"Meilah 22a","he":"מעילה כ״ב ע״א"},"url":"Meilah.22a"},
+            {"title":{"en":"Daf Yomi"},"ref":"Mishnah Kinnim 1:1-4","displayValue":{"en":"Mishnah Kinnim 1:1-4","he":"משנה קינים א׳:א׳-ד׳"},"url":"Mishnah_Kinnim.1.1-4"}"""
+        )
+        val d = ParshaCalendarsParser.parse(withDaf)!!.dafItems
+        assertEquals(listOf("Meilah 22a", "Mishnah Kinnim 1:1-4"), d.map { it.ref })
+        assertEquals("מעילה כ״ב ע״א", d[0].nameHe)
+        assertEquals(emptyList<Reading>(), ParshaCalendarsParser.parse(json)!!.dafItems)
+    }
 }

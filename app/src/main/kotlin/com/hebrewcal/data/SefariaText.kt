@@ -30,6 +30,10 @@ object SefariaRefs {
     private const val KEHOT_HE = "Kehot Publication Society"
     private const val KEHOT_EN = "Kehot Publication Society (English Translation)"
 
+    // Bavli is pinned to the William Davidson edition (CC BY-NC); Mishnah/Yerushalmi stay on Sefaria's defaults.
+    private const val DAVIDSON_HE = "William Davidson Edition - Vocalized Aramaic"
+    private const val DAVIDSON_EN = "William Davidson Edition - English"
+
     private val TANAKH_BOOKS = setOf(
         "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy",
         "Joshua", "Judges", "I Samuel", "II Samuel", "I Kings", "II Kings",
@@ -55,6 +59,7 @@ object SefariaRefs {
         val versions = when {
             book in TANAKH_BOOKS -> "&vhe=" + enc(TANAKH_HE)
             book == "Tanya" -> "&vhe=" + enc(KEHOT_HE) + "&ven=" + enc(KEHOT_EN)
+            book in DafSequence.bavliTitles -> "&vhe=" + enc(DAVIDSON_HE) + "&ven=" + enc(DAVIDSON_EN)
             else -> "" // e.g. siddur: asking for the Masorah edition returns no Hebrew at all
         }
         return "https://www.sefaria.org/api/texts/" + enc(ref) + "?context=0&commentary=0" + versions
