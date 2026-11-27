@@ -204,7 +204,9 @@ object LockscreenNotificationBuilder {
         val line = PersonalAgenda.line(item, hebrew)
         return NotificationCompat.Builder(context, PERSONAL_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_star_of_david)
-            .setContentTitle(line)
+            // A short title, the reminder as the body: Android shows both, so the line must not be both.
+            .setContentTitle(if (hebrew) "תאריך אישי" else "Personal date")
+            .setContentText(line)
             .setStyle(NotificationCompat.BigTextStyle().bigText(line))
             .setContentIntent(openDayIntent(context, item))
             .setAutoCancel(true)

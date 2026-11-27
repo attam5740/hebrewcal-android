@@ -214,7 +214,7 @@ private fun MonthContent(prefs: UserPreferences, anchor: MonthAnchor, grid: Mont
                                 // Third child of the cell Column: a rose dot (text glyph, as Glance has no shapes without a drawable).
                                 Text(
                                     "•",
-                                    style = TextStyle(color = ColorProvider(Color(0xFFE8A0BF)), fontSize = TextUnit(9f, TextUnitType.Sp), textAlign = TextAlign.Center)
+                                    style = TextStyle(color = ColorProvider(Color(0xFFE8A0BF)), fontSize = TextUnit(14f, TextUnitType.Sp), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                                 )
                             }
                         }

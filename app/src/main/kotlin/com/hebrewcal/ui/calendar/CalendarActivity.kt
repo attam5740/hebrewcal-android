@@ -228,7 +228,7 @@ class CalendarActivity : ComponentActivity() {
                                         Box(Modifier.padding(start = 2.dp).size(5.dp).background(ROSH_CHODESH, CircleShape))
                                     }
                                     if (c.hasPersonal) {
-                                        Box(Modifier.padding(start = 2.dp).size(5.dp).background(PERSONAL_MARK, CircleShape))
+                                        Box(Modifier.padding(start = 2.dp).size(7.dp).background(PERSONAL_MARK, CircleShape))
                                     }
                                 }
                             }
