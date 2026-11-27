@@ -24,6 +24,10 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.LocalSize
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import com.hebrewcal.receiver.silenceReminder
+import com.hebrewcal.ui.calendar.EXTRA_DATE
 import com.hebrewcal.ui.reader.glyphRes
 import com.hebrewcal.R
 import com.hebrewcal.data.*
@@ -174,6 +178,14 @@ class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) 
                 }.onFailure { Log.e(TAG, "shabbat banner failed", it) }.getOrNull()
             } else null
 
+            // Personal dates and reminders, as in the notification; best-effort like the pill data.
+            val personal = runCatching {
+                PersonalAgenda.items(
+                    prefs.personalDates, java.time.LocalDate.now(),
+                    tzetToday != null && !now.before(tzetToday), prefs.silenced
+                )
+            }.onFailure { Log.e(TAG, "personal agenda failed", it) }.getOrDefault(emptyList())
+
             val block: @Composable () -> Unit = {
                 HebrewDateWidgetContent(
                     context       = context,
@@ -184,7 +196,8 @@ class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) 
                     diaspora      = diaspora,
                     elulRef       = elulRef ?: "",
                     advancedDate  = chitasDate,
-                    shabbatBanner = shabbatBanner
+                    shabbatBanner = shabbatBanner,
+                    personal      = personal
                 )
             }
             block
@@ -225,7 +238,8 @@ fun HebrewDateWidgetContent(
     diaspora: Boolean,
     elulRef: String = "",
     advancedDate: String = "",
-    shabbatBanner: String? = null
+    shabbatBanner: String? = null,
+    personal: List<AgendaItem> = emptyList()
 ) {
     val goldColor      = ColorProvider(Color(0xFFD4AF37))
     val pillColor      = ColorProvider(Color(0xFFFFD255))
@@ -304,6 +318,19 @@ fun HebrewDateWidgetContent(
                 )
             }
 
+            // Personal dates in their own nested Column (one child of the outer Column, which is at
+            // Glance's 10-child limit with every optional row on). Gap is padding, not a Spacer.
+            val size = LocalSize.current
+            val personalShown = PersonalLines.widget(
+                personal, large = size.width >= 220.dp && size.height >= 180.dp,
+                hebrew = prefs.language == CalendarLanguage.HEBREW
+            )
+            if (personalShown != null) {
+                // The summary shows the first of today's lines when there is one (see collapsedSummary); its tap follows.
+                val summaryTarget = personal.firstOrNull { it.kind != AgendaItem.Kind.UPCOMING } ?: personal.first()
+                PersonalBlock(personalShown, prefs.language == CalendarLanguage.HEBREW, summaryTarget)
+            }
+
             val nextZman = zmanimData?.entries?.firstOrNull { it.isNext }
             if (nextZman != null) {
                 Spacer(GlanceModifier.height(8.dp))
@@ -342,7 +369,6 @@ fun HebrewDateWidgetContent(
                         ActionParameters.Key<String>(TextReaderActivity.EXTRA_ELUL_REF) to elulRef
                     )
                 )
-                val size = LocalSize.current
                 if (size.width < 220.dp || size.height < 180.dp) {
                     // SMALL: glyphs only, every pick present.
                     // Each glyph is a full 16dp inside a 28dp tap target (spacing outside the glyph's size).
@@ -370,6 +396,63 @@ fun HebrewDateWidgetContent(
                 }
             }
         }
+    }
+}
+
+private val PERSONAL_COLOR = ColorProvider(Color(0xFFE8A0BF))
+private val SILENCE_KEY = ActionParameters.Key<String>("key")
+
+private fun openDay(item: AgendaItem) = actionStartActivity<CalendarActivity>(
+    actionParametersOf(ActionParameters.Key<String>(EXTRA_DATE) to item.date.toString())
+)
+
+/**
+ * The widget's personal lines: SMALL shows the one-line summary (tap opens the first date's sheet),
+ * LARGE up to two lines, each tapping to its day, with a bell-off tap target on advance reminders.
+ */
+@Composable
+private fun PersonalBlock(shown: PersonalLines.Widget, hebrew: Boolean, first: AgendaItem) {
+    val style = TextStyle(textAlign = TextAlign.End, color = PERSONAL_COLOR, fontSize = TextUnit(12f, TextUnitType.Sp))
+    Column(modifier = GlanceModifier.padding(top = 4.dp), horizontalAlignment = Alignment.End) {
+        when (shown) {
+            is PersonalLines.Widget.Summary ->
+                Text(shown.text, maxLines = 2, style = style, modifier = GlanceModifier.clickable(openDay(first)))
+            is PersonalLines.Widget.Lines -> {
+                shown.shown.items.forEach { item ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.End) {
+                        val silence: @Composable () -> Unit = {
+                            if (PersonalLines.silenceable(item)) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = GlanceModifier.size(width = 28.dp, height = 24.dp)
+                                        .clickable(actionRunCallback<SilenceReminderCallback>(actionParametersOf(SILENCE_KEY to item.key)))
+                                ) {
+                                    androidx.glance.Image(
+                                        provider = ImageProvider(R.drawable.ic_bell_off),
+                                        contentDescription = if (hebrew) "השתק" else "Silence",
+                                        colorFilter = androidx.glance.ColorFilter.tint(PERSONAL_COLOR),
+                                        modifier = GlanceModifier.size(width = 14.dp, height = 14.dp)
+                                    )
+                                }
+                            }
+                        }
+                        // The bell sits after the text in reading order: left of Hebrew, right of English.
+                        if (hebrew) silence()
+                        Text(PersonalAgenda.line(item, hebrew), maxLines = 2, style = style, modifier = GlanceModifier.defaultWeight().clickable(openDay(item)))
+                        if (!hebrew) silence()
+                    }
+                }
+                if (shown.shown.more > 0) Text(PersonalLines.moreText(shown.shown.more, hebrew), style = style)
+            }
+        }
+    }
+}
+
+/** The widget's bell-off tap: silences that occurrence, then redraws the notification and both widgets. */
+class SilenceReminderCallback : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val key = parameters[SILENCE_KEY] ?: return
+        silenceReminder(context.applicationContext, key)
     }
 }
 

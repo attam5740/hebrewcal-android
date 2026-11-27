@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One personal-date line in the expanded notification: the text (tap opens that day's sheet) and,
+     for an advance reminder, a silence button. Text, tint, clicks and visibility are set by the builder. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/personal_line"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:layout_marginTop="1dp">
+
+    <TextView
+        android:id="@+id/tv_personal_text"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="12sp"
+        android:textColor="#E8A0BF"
+        android:gravity="start"
+        android:text="" />
+
+    <ImageButton
+        android:id="@+id/btn_personal_silence"
+        android:layout_width="28dp"
+        android:layout_height="22dp"
+        android:padding="4dp"
+        android:scaleType="fitCenter"
+        android:background="@android:color/transparent"
+        android:src="@drawable/ic_bell_off"
+        android:contentDescription="Silence"
+        android:visibility="gone" />
+</LinearLayout>

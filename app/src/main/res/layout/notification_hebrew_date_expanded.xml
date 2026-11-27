@@ -63,6 +63,15 @@
         android:text=""
         android:visibility="gone" />
 
+    <!-- Personal dates and reminders: notification_personal_line rows added by the builder -->
+    <LinearLayout
+        android:id="@+id/ll_personal_exp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginTop="2dp"
+        android:visibility="gone" />
+
     <!-- Divider — plain View is not in RemoteViews whitelist; use TextView instead -->
     <TextView
         android:layout_width="match_parent"

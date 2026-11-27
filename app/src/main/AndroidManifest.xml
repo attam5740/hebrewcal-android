@@ -97,6 +97,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Silence button on personal-date reminders (notification line and alert) -->
+        <receiver
+            android:name=".receiver.SilenceReminderReceiver"
+            android:exported="false" />
+
         <!-- Glance AppWidget -->
         <receiver
             android:name=".ui.widget.HebrewDateWidgetReceiver"

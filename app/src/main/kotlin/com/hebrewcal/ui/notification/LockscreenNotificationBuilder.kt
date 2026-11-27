@@ -12,13 +12,18 @@ import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.hebrewcal.R
+import com.hebrewcal.data.AgendaItem
 import com.hebrewcal.data.HebrewDateInfo
+import com.hebrewcal.data.PersonalAgenda
+import com.hebrewcal.data.PersonalLines
 import com.hebrewcal.data.LearningItem
 import com.hebrewcal.data.LearningItemsFit
 import com.hebrewcal.data.LearningPick
 import com.hebrewcal.data.ZmanEntry
 import com.hebrewcal.data.ZmanimData
+import com.hebrewcal.receiver.SilenceReminderReceiver
 import com.hebrewcal.ui.calendar.CalendarActivity
+import com.hebrewcal.ui.calendar.EXTRA_DATE
 import com.hebrewcal.ui.reader.TextReaderActivity
 import com.hebrewcal.ui.reader.glyphRes
 
@@ -34,6 +39,10 @@ object LockscreenNotificationBuilder {
     const val LEARNING_ACTION_REQUEST_CODE_BASE = 3001
     /** First of the request codes for prayer actions; one per [PrayerButton] ordinal. */
     const val PRAYER_ACTION_REQUEST_CODE_BASE = 3010
+    /** One-time reminder alerts for personal dates (ids from [PersonalLines.notificationId]). */
+    const val PERSONAL_CHANNEL_ID = "personal_dates"
+    /** Personal-date line text and silence-glyph tint (the calendar's personal-date rose). */
+    private const val PERSONAL_COLOR = 0xFFE8A0BF.toInt()
 
     /**
      * Horizontal "chrome" the pill row cannot use, in dp. These are DELIBERATELY
@@ -153,6 +162,79 @@ object LockscreenNotificationBuilder {
         nm.createNotificationChannel(channel)
     }
 
+    /** The "Personal dates" channel, named in the app language (re-creating it only updates the name). */
+    fun createPersonalDatesChannel(context: Context, hebrew: Boolean) {
+        val channel = NotificationChannel(
+            PERSONAL_CHANNEL_ID,
+            if (hebrew) "תאריכים אישיים" else "Personal dates",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = if (hebrew) "תזכורות ליארצייט, ימי הולדת וימי נישואין" else "Reminders for yahrzeits, birthdays and anniversaries"
+        }
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    }
+
+    /** Opens the day sheet for [item]'s date; one request code (and data URI) per occurrence. */
+    private fun openDayIntent(context: Context, item: AgendaItem): PendingIntent {
+        val intent = Intent(context, CalendarActivity::class.java).apply {
+            putExtra(EXTRA_DATE, item.date.toString())
+            data = android.net.Uri.parse("hebrewcal://personal/open/${item.key}")
+        }
+        return PendingIntent.getActivity(
+            context, PersonalLines.notificationId(item.key), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    /** Silences [item]'s reminder via [SilenceReminderReceiver]; one request code per occurrence. */
+    fun silenceIntent(context: Context, item: AgendaItem): PendingIntent {
+        val intent = Intent(context, SilenceReminderReceiver::class.java).apply {
+            action = SilenceReminderReceiver.ACTION_SILENCE
+            putExtra(SilenceReminderReceiver.EXTRA_KEY, item.key)
+            data = android.net.Uri.parse("hebrewcal://personal/silence/${item.key}")
+        }
+        return PendingIntent.getBroadcast(
+            context, PersonalLines.notificationId(item.key), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    /** The one-time alert when [item]'s reminder period starts (or on the day, for a same-day reminder). */
+    fun buildPersonalAlert(context: Context, item: AgendaItem, hebrew: Boolean): Notification {
+        val line = PersonalAgenda.line(item, hebrew)
+        return NotificationCompat.Builder(context, PERSONAL_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_star_of_david)
+            .setContentTitle(line)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(line))
+            .setContentIntent(openDayIntent(context, item))
+            .setAutoCancel(true)
+            .setColor(PERSONAL_COLOR)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .apply {
+                if (PersonalLines.silenceable(item)) {
+                    addAction(R.drawable.ic_bell_off, if (hebrew) "השתק" else "Silence", silenceIntent(context, item))
+                }
+            }
+            .build()
+    }
+
+    /** One personal line: its text (tap opens that day), and the silence button for an advance reminder. */
+    private fun personalLineView(context: Context, text: String, item: AgendaItem?, hebrew: Boolean): RemoteViews {
+        val view = RemoteViews(context.packageName, R.layout.notification_personal_line)
+        view.setTextViewText(R.id.tv_personal_text, text)
+        view.setInt(R.id.tv_personal_text, "setTextColor", PERSONAL_COLOR)
+        if (item != null) view.setOnClickPendingIntent(R.id.tv_personal_text, openDayIntent(context, item))
+        if (item != null && PersonalLines.silenceable(item)) {
+            view.setInt(R.id.btn_personal_silence, "setColorFilter", PERSONAL_COLOR)
+            view.setContentDescription(R.id.btn_personal_silence, if (hebrew) "השתק" else "Silence")
+            view.setOnClickPendingIntent(R.id.btn_personal_silence, silenceIntent(context, item))
+            view.setViewVisibility(R.id.btn_personal_silence, android.view.View.VISIBLE)
+        } else {
+            view.setViewVisibility(R.id.btn_personal_silence, android.view.View.GONE)
+        }
+        return view
+    }
+
     fun build(
         context: Context,
         dateInfo: HebrewDateInfo,
@@ -171,7 +253,9 @@ object LockscreenNotificationBuilder {
         /** Prayers whose time window is open now (see PrayerWindows). */
         prayerActions: List<PrayerAction> = emptyList(),
         /** Nightfall-advanced civil date (ISO-8601) the learning reader should show. */
-        chitasAdvancedDate: String = ""
+        chitasAdvancedDate: String = "",
+        /** Today's personal dates and reminders, in date order (PersonalAgenda.items). */
+        personal: List<AgendaItem> = emptyList()
     ): Notification {
         val contentIntent = Intent(context, CalendarActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
@@ -197,8 +281,12 @@ object LockscreenNotificationBuilder {
             else omerText ?: ""
 
         // --- Collapsed view ---
+        // The personal summary only takes the holiday/omer slot when it is free, so it never pushes the
+        // learning pills (or the holiday) out of the collapsed height; otherwise it is in the expanded view only.
+        val collapsedPersonal = PersonalLines.collapsedLine(primaryHolidayText, personal, isHeb)
         remoteViews.setTextViewText(R.id.tv_hebrew_date, dateInfo.hebrewDateString)
-        remoteViews.setTextViewText(R.id.tv_holiday, primaryHolidayText)
+        remoteViews.setTextViewText(R.id.tv_holiday, collapsedPersonal ?: primaryHolidayText)
+        if (collapsedPersonal != null) remoteViews.setInt(R.id.tv_holiday, "setTextColor", PERSONAL_COLOR)
         if (showGregorian) {
             remoteViews.setTextViewText(R.id.tv_gregorian, dateInfo.gregorianDateString)
             remoteViews.setViewVisibility(R.id.tv_gregorian, android.view.View.VISIBLE)
@@ -242,6 +330,23 @@ object LockscreenNotificationBuilder {
             expandedViews.setViewVisibility(R.id.tv_omer_exp, android.view.View.VISIBLE)
         } else {
             expandedViews.setViewVisibility(R.id.tv_omer_exp, android.view.View.GONE)
+        }
+
+        // Personal dates: up to three lines in date order, then "+N more".
+        expandedViews.removeAllViews(R.id.ll_personal_exp)
+        if (personal.isNotEmpty()) {
+            val shown = PersonalLines.list(personal, PersonalLines.NOTIFICATION_MAX)
+            expandedViews.setInt(
+                R.id.ll_personal_exp, "setLayoutDirection",
+                if (isHeb) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
+            )
+            shown.items.forEach { expandedViews.addView(R.id.ll_personal_exp, personalLineView(context, PersonalAgenda.line(it, isHeb), it, isHeb)) }
+            if (shown.more > 0) {
+                expandedViews.addView(R.id.ll_personal_exp, personalLineView(context, PersonalLines.moreText(shown.more, isHeb), null, isHeb))
+            }
+            expandedViews.setViewVisibility(R.id.ll_personal_exp, android.view.View.VISIBLE)
+        } else {
+            expandedViews.setViewVisibility(R.id.ll_personal_exp, android.view.View.GONE)
         }
 
         // Zmanim list in expanded view
@@ -357,7 +462,8 @@ object LockscreenNotificationBuilder {
         // Build a sub-text for standard lockscreen fallback (shown when custom view isn't rendered)
         val subText = listOfNotNull(
             shabbatBannerText ?: dateInfo.holidayName,
-            dateInfo.parshaName
+            dateInfo.parshaName,
+            PersonalAgenda.collapsedSummary(personal, isHeb)
         ).joinToString(" · ").ifEmpty { dateInfo.gregorianDateString }
 
         return NotificationCompat.Builder(context, CHANNEL_ID)

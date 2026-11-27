@@ -111,6 +111,30 @@ class CalendarNotificationService : Service() {
         }
     }
 
+    /**
+     * Posts the one-time alert for each reminder that is due and not yet alerted, marking each alerted
+     * right after posting. Without notification permission (Android 13+) nothing is posted or marked, so
+     * the alert still comes once the permission is granted, while the reminder window lasts.
+     */
+    private suspend fun postPersonalAlerts(
+        prefsRepo: UserPreferencesRepository, items: List<AgendaItem>, alerted: Set<String>, hebrew: Boolean
+    ) {
+        // Created (or renamed to the app language) on every refresh, beside the persistent channel's onCreate.
+        LockscreenNotificationBuilder.createPersonalDatesChannel(applicationContext, hebrew)
+        val due = PersonalAgenda.alertsDue(items, alerted)
+        if (due.isEmpty()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        val nm = NotificationManagerCompat.from(applicationContext)
+        for (item in due) {
+            try {
+                nm.notify(PersonalLines.notificationId(item.key), LockscreenNotificationBuilder.buildPersonalAlert(applicationContext, item, hebrew))
+                prefsRepo.markAlerted(item.key)
+            } catch (e: SecurityException) { Log.w(TAG, "alert not posted", e) }
+        }
+    }
+
     private fun scheduleRestartAlarm() {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(applicationContext, ZmanAlarmReceiver::class.java).apply {
@@ -207,6 +231,15 @@ class CalendarNotificationService : Service() {
                     prefs, dateInfo, java.time.LocalDate.parse(chitasAdvancedDate), hebrew
                 )
 
+                // Personal dates: civil today; a yahrzeit "begins tonight" once tzet has passed.
+                val personal = try {
+                    PersonalAgenda.items(
+                        prefs.personalDates, java.time.LocalDate.now(),
+                        tzetToday != null && !now.before(tzetToday), prefs.silenced
+                    )
+                } catch (e: Exception) { Log.w(TAG, "non-fatal", e); emptyList() }
+                try { postPersonalAlerts(prefsRepo, personal, prefs.alerted, hebrew) } catch (e: Exception) { Log.w(TAG, "non-fatal", e) }
+
                 val prayers = try {
                     PrayerWindows.status(
                         now, lat, lng, timeZone, isIsrael,
@@ -249,7 +282,8 @@ class CalendarNotificationService : Service() {
                     shabbatTimes        = shabbatTimes,
                     showShabbatBanner   = prefs.showShabbatBanner,
                     timeFormat          = prefs.zmanimTimeFormat,
-                    prayerActions       = prayerActions
+                    prayerActions       = prayerActions,
+                    personal            = personal
                 )
                 NotificationManagerCompat.from(applicationContext)
                     .notify(LockscreenNotificationBuilder.NOTIFICATION_ID, notification)
