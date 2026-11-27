@@ -90,10 +90,6 @@ class PillLabelFitTest {
     }
 
     @Test fun `parsha plus chitas budget two margins`() {
-        assertEquals(2, PillLabelFit.leadingMarginCount(false, true, true))
-        assertEquals(2, PillLabelFit.leadingMarginCount(true, true, true))
-        assertEquals(1, PillLabelFit.leadingMarginCount(true, false, true))
-        assertEquals(0, PillLabelFit.leadingMarginCount(true, false, false))
         val pills = listOf(parsha, chitas) // 300px of text
         // gap 10: with two real margins, 300 + 2*10 = 320 is needed
         assertEquals(listOf("Weekly Parsha · Bereshit", "Chitas"), fit0(pills, 320f, gapCount = 2))

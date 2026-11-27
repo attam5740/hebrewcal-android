@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One learning pick: its glyph, then today's reference (hidden when glyph-only).
+     Background, padding, glyph tint and text colour are set by the builder. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/learn_item"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="6dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingLeft="11dp"
+    android:paddingRight="11dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp">
+
+    <ImageView
+        android:id="@+id/iv_learn_glyph"
+        android:layout_width="14dp"
+        android:layout_height="14dp"
+        android:scaleType="fitCenter" />
+
+    <TextView
+        android:id="@+id/tv_learn_ref"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:textColor="#FFDCB0"
+        android:text="" />
+</LinearLayout>

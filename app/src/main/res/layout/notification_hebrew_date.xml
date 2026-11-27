@@ -18,70 +18,16 @@
         android:text="כ״ב ניסן תשפ״ו"
         android:gravity="start" />
 
-    <!-- Reader buttons — compact pills, second row so OEM cropping can't hide them.
+    <!-- Learning picks (glyph + reference), one row so OEM cropping can't hide them.
          When visible, the builder hides the Gregorian and zman lines in this
          collapsed view to stay inside the collapsed height budget. -->
     <LinearLayout
-        android:id="@+id/ll_reader_buttons_c"
+        android:id="@+id/ll_learn_c"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:layout_marginTop="3dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/tv_btn_tehillim_c"
-            android:layout_width="wrap_content"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_pill_tehillim"
-            android:paddingLeft="11dp"
-            android:paddingRight="11dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:textSize="9sp"
-            android:textStyle="bold"
-            android:textColor="#FFDCB0"
-            android:text=""
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/tv_btn_parsha_c"
-            android:layout_width="wrap_content"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_pill_parsha"
-            android:paddingLeft="11dp"
-            android:paddingRight="11dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:textSize="9sp"
-            android:textStyle="bold"
-            android:textColor="#C3F6DF"
-            android:text=""
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/tv_btn_chitas_c"
-            android:layout_width="wrap_content"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_pill_chitas"
-            android:paddingLeft="11dp"
-            android:paddingRight="11dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:textSize="9sp"
-            android:textStyle="bold"
-            android:textColor="#FFE2A8"
-            android:text=""
-            android:visibility="gone" />
-    </LinearLayout>
+        android:visibility="gone" />
 
     <!-- Gregorian date -->
     <TextView

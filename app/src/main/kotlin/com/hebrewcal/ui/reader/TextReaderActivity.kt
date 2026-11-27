@@ -484,7 +484,12 @@ private fun ReaderBar(
                 BarToggle("עליות", active = byAliyot, onClick = onAliyot)
             }
             Spacer(Modifier.width(10.dp))
-            for (pick in LearningPick.values()) PickToggle(pick, on = pick in picks, hebrew = hebrew) { onTogglePick(pick) }
+            // The five chips read right to left (Tehilim first on the right) when the reader text is Hebrew.
+            CompositionLocalProvider(LocalLayoutDirection provides if (hebrew) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    for (pick in LearningPick.values()) PickToggle(pick, on = pick in picks, hebrew = hebrew) { onTogglePick(pick) }
+                }
+            }
         }
     }
 }

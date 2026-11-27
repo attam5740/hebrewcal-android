@@ -59,14 +59,7 @@ object PillLabelFit {
         return pills.indices.map { candidates[it][step[it]] }
     }
 
-    /**
-     * The notification layouts put `marginStart` on the Parsha and Chitas pills,
-     * never on Tehillim, so a margin belongs to a specific pill, not a position.
-     */
-    fun leadingMarginCount(hasTehillim: Boolean, hasParsha: Boolean, hasChitas: Boolean): Int =
-        (if (hasParsha) 1 else 0) + (if (hasChitas) 1 else 0)
-
-    private fun candidatesFor(pill: PillSpec): List<String> {
+    internal fun candidatesFor(pill: PillSpec): List<String> {
         val full = pill.full
         val out = mutableListOf(full)
         val detail = pill.detail

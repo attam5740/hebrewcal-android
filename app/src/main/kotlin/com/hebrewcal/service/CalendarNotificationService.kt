@@ -70,6 +70,41 @@ class CalendarNotificationService : Service() {
         super.onTaskRemoved(rootIntent)
     }
 
+    /**
+     * The notification's items: each picked segment with today's reference. Fetches are cached per
+     * date; a segment whose data is unavailable (offline, no haftarah) shows its glyph only.
+     */
+    private suspend fun learningItemsFor(
+        prefs: UserPreferences, dateInfo: HebrewDateInfo, advanced: java.time.LocalDate, hebrew: Boolean
+    ): List<LearningItem> {
+        val picks = prefs.orderedPicks()
+        if (picks.isEmpty()) return emptyList()
+        val repo = SefariaRepository(applicationContext)
+        val diaspora = prefs.location == CalendarLocation.DIASPORA
+        val weekly = if (LearningPick.PORTION in picks || LearningPick.HAFTARAH in picks)
+            repo.parshaFor(ChitasSchedule.parshaDateFor(advanced), diaspora).getOrNull() else null
+        val daily = if (LearningPick.TANYA in picks || LearningPick.DAF in picks)
+            repo.dayFor(advanced, diaspora).getOrNull() else null
+        val tomorrow = if (LearningPick.TANYA in picks && !daily?.tanyaRef.isNullOrBlank())
+            repo.dayFor(advanced.plusDays(1), diaspora).getOrNull() else null
+        return picks.map { pick ->
+            val reference = try {
+                if (pick == LearningPick.TEHILIM) {
+                    ReaderButtons.tehillimSpec(
+                        TehillimSchedule.portionFor(dateInfo.hebrewDayNumber, dateInfo.daysInMonth), hebrew
+                    )
+                } else {
+                    val portion = SegmentPortions.portion(
+                        pick, advanced, dateInfo.hebrewDayNumber, dateInfo.daysInMonth,
+                        weekly, daily, tomorrow, "", hebrew
+                    )
+                    LearningItems.referenceFor(pick, portion, hebrew)
+                }
+            } catch (e: Exception) { Log.w(TAG, "non-fatal", e); null }
+            LearningItem(pick, reference)
+        }
+    }
+
     private fun scheduleRestartAlarm() {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(applicationContext, ZmanAlarmReceiver::class.java).apply {
@@ -160,28 +195,11 @@ class CalendarNotificationService : Service() {
                 } else null
 
                 val hebrew = prefs.language == CalendarLanguage.HEBREW
-                val tehillimPortion = TehillimSchedule.portionFor(
-                    dateInfo.hebrewDayNumber, dateInfo.daysInMonth
-                )
-                val tehillimActionSpec = if (prefs.showTehillimButton) {
-                    try { ReaderButtons.tehillimSpec(tehillimPortion, hebrew) } catch (e: Exception) { Log.w(TAG, "non-fatal", e); null }
-                } else null
-                val parshaActionSpec = if (prefs.showParshaButton) {
-                    try {
-                        calRepo.upcomingParshaName(now, prefs.location, prefs.language)
-                            ?.let { ReaderButtons.parshaSpec(it, hebrew) }
-                    } catch (e: Exception) { Log.w(TAG, "non-fatal", e); null }
-                } else null
-
-                val chitasActionLabel = if (prefs.chitasButtonOn) (if (hebrew) "חת״ת" else "Chitas") else null
                 // Same nightfall rule as getDateInfo: from tzet onward the Hebrew day is tomorrow's.
                 val chitasAdvancedDate = chitasAdvancedDate(now, timeZone, tzetToday)
-
-                val elulRef = if (prefs.showElulTehillim) {
-                    try {
-                        ElulTehillim.portionFor(dateInfo.jewishMonth, dateInfo.hebrewDayNumber)?.sefariaRef
-                    } catch (e: Exception) { Log.w(TAG, "non-fatal", e); null }
-                } else null
+                val learningItems = learningItemsFor(
+                    prefs, dateInfo, java.time.LocalDate.parse(chitasAdvancedDate), hebrew
+                )
 
                 val prayers = try {
                     PrayerWindows.status(
@@ -218,14 +236,10 @@ class CalendarNotificationService : Service() {
                     showGregorian       = prefs.showGregorianDate,
                     showParsha          = prefs.showParsha,
                     showOmer            = prefs.showOmer,
-                    tehillimActionSpec  = tehillimActionSpec,
-                    tehillimActionRef   = tehillimPortion.sefariaRef,
-                    chitasActionLabel   = chitasActionLabel,
+                    learningItems       = learningItems,
                     chitasAdvancedDate  = chitasAdvancedDate,
-                    parshaActionSpec    = parshaActionSpec,
                     diaspora            = prefs.location == CalendarLocation.DIASPORA,
                     languageName        = prefs.language.name,
-                    elulRef             = elulRef,
                     shabbatTimes        = shabbatTimes,
                     showShabbatBanner   = prefs.showShabbatBanner,
                     timeFormat          = prefs.zmanimTimeFormat,

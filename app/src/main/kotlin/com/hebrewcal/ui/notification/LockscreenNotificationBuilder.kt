@@ -13,12 +13,14 @@ import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.hebrewcal.R
 import com.hebrewcal.data.HebrewDateInfo
-import com.hebrewcal.data.PillLabelFit
-import com.hebrewcal.data.PillSpec
+import com.hebrewcal.data.LearningItem
+import com.hebrewcal.data.LearningItemsFit
+import com.hebrewcal.data.LearningPick
 import com.hebrewcal.data.ZmanEntry
 import com.hebrewcal.data.ZmanimData
 import com.hebrewcal.ui.calendar.CalendarActivity
 import com.hebrewcal.ui.reader.TextReaderActivity
+import com.hebrewcal.ui.reader.glyphRes
 
 object LockscreenNotificationBuilder {
 
@@ -28,9 +30,8 @@ object LockscreenNotificationBuilder {
     // at the channel level so HIGH importance is silent-but-visible.
     const val CHANNEL_ID = "hebrew_calendar_lockscreen_v3"
     const val NOTIFICATION_ID = 1001
-    const val TEHILLIM_ACTION_REQUEST_CODE = 3001
-    const val PARSHA_ACTION_REQUEST_CODE = 3002
-    const val CHITAS_ACTION_REQUEST_CODE = 3003
+    /** First of the request codes for learning-item actions; one per [LearningPick] ordinal. */
+    const val LEARNING_ACTION_REQUEST_CODE_BASE = 3001
     /** First of the request codes for prayer actions; one per [PrayerButton] ordinal. */
     const val PRAYER_ACTION_REQUEST_CODE_BASE = 3010
 
@@ -71,37 +72,65 @@ object LockscreenNotificationBuilder {
     private const val COLLAPSED_PILL_GAP_DP = 6f
     private const val EXPANDED_PILL_GAP_DP = 6f
 
-    /** Display strings for one row of pills; null where a pill is absent. */
-    private data class FittedPills(val tehillim: String?, val parsha: String?, val chitas: String?)
+    /** Glyph size, dp (matches notification_learning_item.xml). */
+    private const val GLYPH_DP = 14f
+    /** Gap between a glyph and its text, dp (matches the text's marginStart in the item layout). */
+    private const val GLYPH_TEXT_GAP_DP = 4f
 
-    private fun fitRow(
+    private fun learningColor(pick: LearningPick): Int = when (pick) {
+        LearningPick.TEHILIM, LearningPick.TANYA, LearningPick.DAF -> 0xFFFFDCB0.toInt()
+        LearningPick.PORTION, LearningPick.HAFTARAH -> 0xFFC3F6DF.toInt()
+    }
+
+    private fun learningBackground(pick: LearningPick): Int = when (pick) {
+        LearningPick.TEHILIM, LearningPick.TANYA, LearningPick.DAF -> R.drawable.bg_pill_tehillim
+        LearningPick.PORTION, LearningPick.HAFTARAH -> R.drawable.bg_pill_parsha
+    }
+
+    /** Places [items] for one layout: one row when [twoRows] is false, else wrapping to a second. */
+    private fun fitItems(
         context: Context,
-        tehillim: PillSpec?,
-        parsha: PillSpec?,
-        chitas: String?,
+        items: List<LearningItem>,
+        twoRows: Boolean,
         textSizeSp: Float,
         layoutPaddingDp: Float,
         pillPaddingDp: Float,
         gapDp: Float
-    ): FittedPills {
+    ): List<LearningItemsFit.Placed> {
         val metrics = context.resources.displayMetrics
         val paint = TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.DEFAULT_BOLD
             textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, textSizeSp, metrics)
         }
         fun dp(v: Float) = v * metrics.density
-        val specs = listOfNotNull(tehillim, parsha, chitas?.let { PillSpec(it, null) })
-        val budget = minOf(metrics.widthPixels.toFloat(), dp(MAX_SCREEN_WIDTH_DP)) - dp(CARD_CHROME_DP + layoutPaddingDp)
-        val out = PillLabelFit.fit(
-            specs, budget, dp(pillPaddingDp), dp(gapDp),
-            PillLabelFit.leadingMarginCount(tehillim != null, parsha != null, chitas != null)
-        ) { paint.measureText(it) }
-        var i = 0
-        return FittedPills(
-            tehillim = if (tehillim != null) out[i++] else null,
-            parsha = if (parsha != null) out[i++] else null,
-            chitas = if (chitas != null) out[i] else null
-        )
+        // Each item carries a trailing margin of one gap (also the last), so it comes off the budget.
+        val budget = minOf(metrics.widthPixels.toFloat(), dp(MAX_SCREEN_WIDTH_DP)) - dp(CARD_CHROME_DP + layoutPaddingDp + gapDp)
+        val glyphPx = dp(GLYPH_DP + pillPaddingDp)
+        return if (twoRows) LearningItemsFit.expanded(items, budget, glyphPx, dp(gapDp), dp(GLYPH_TEXT_GAP_DP)) { paint.measureText(it) }
+        else LearningItemsFit.collapsed(items, budget, glyphPx, dp(gapDp), dp(GLYPH_TEXT_GAP_DP)) { paint.measureText(it) }
+    }
+
+    /** One item's RemoteViews: glyph, optional text, pill background, and a click that opens its segment. */
+    private fun itemView(
+        context: Context, placed: LearningItemsFit.Placed, vertPaddingDp: Float,
+        onClick: PendingIntent
+    ): RemoteViews {
+        val view = RemoteViews(context.packageName, R.layout.notification_learning_item)
+        val color = learningColor(placed.pick)
+        view.setImageViewResource(R.id.iv_learn_glyph, placed.pick.glyphRes())
+        view.setInt(R.id.iv_learn_glyph, "setColorFilter", color)
+        if (placed.text != null) {
+            view.setTextViewText(R.id.tv_learn_ref, placed.text)
+            view.setInt(R.id.tv_learn_ref, "setTextColor", color)
+            view.setViewVisibility(R.id.tv_learn_ref, android.view.View.VISIBLE)
+        } else {
+            view.setViewVisibility(R.id.tv_learn_ref, android.view.View.GONE)
+        }
+        view.setInt(R.id.learn_item, "setBackgroundResource", learningBackground(placed.pick))
+        val d = context.resources.displayMetrics.density
+        view.setViewPadding(R.id.learn_item, (11 * d).toInt(), (vertPaddingDp * d).toInt(), (11 * d).toInt(), (vertPaddingDp * d).toInt())
+        view.setOnClickPendingIntent(R.id.learn_item, onClick)
+        return view
     }
 
     /** A time-limited prayer shortcut shown as a standard notification action. */
@@ -132,20 +161,16 @@ object LockscreenNotificationBuilder {
         showGregorian: Boolean,
         showParsha: Boolean,
         showOmer: Boolean = true,
-        tehillimActionSpec: PillSpec? = null,
-        tehillimActionRef: String? = null,
-        parshaActionSpec: PillSpec? = null,
+        /** The learning picks in pick order, each with today's reference (null = glyph only). */
+        learningItems: List<LearningItem> = emptyList(),
         diaspora: Boolean = true,
         languageName: String = "ENGLISH",
-        elulRef: String? = null,
         shabbatTimes: com.hebrewcal.data.ShabbatTimesResult? = null,
         showShabbatBanner: Boolean = true,
         timeFormat: com.hebrewcal.data.ZmanimTimeFormat = com.hebrewcal.data.ZmanimTimeFormat.TWELVE_HOUR,
         /** Prayers whose time window is open now (see PrayerWindows). */
         prayerActions: List<PrayerAction> = emptyList(),
-        /** Chitas pill label; null hides the pill. */
-        chitasActionLabel: String? = null,
-        /** Nightfall-advanced civil date (ISO-8601) the Chitas reader should show. */
+        /** Nightfall-advanced civil date (ISO-8601) the learning reader should show. */
         chitasAdvancedDate: String = ""
     ): Notification {
         val contentIntent = Intent(context, CalendarActivity::class.java)
@@ -251,43 +276,50 @@ object LockscreenNotificationBuilder {
             expandedViews.setViewVisibility(R.id.ll_zmanim_container, android.view.View.GONE)
         }
 
-        // Reader buttons — drawn inside the custom layout with our own bright pills
-        // (system addAction pills are OEM-recolored and ignore setColor).
-        var anyReaderButton = false
-        val tehillimShown = if (tehillimActionRef != null) tehillimActionSpec else null
-        val collapsedPills = fitRow(
-            context, tehillimShown, parshaActionSpec, chitasActionLabel,
-            COLLAPSED_PILL_TEXT_SP, COLLAPSED_LAYOUT_PADDING_DP, COLLAPSED_PILL_PADDING_DP, COLLAPSED_PILL_GAP_DP
-        )
-        val expandedPills = fitRow(
-            context, tehillimShown, parshaActionSpec, chitasActionLabel,
-            EXPANDED_PILL_TEXT_SP, EXPANDED_LAYOUT_PADDING_DP, EXPANDED_PILL_PADDING_DP, EXPANDED_PILL_GAP_DP
-        )
-        if (tehillimActionSpec != null && tehillimActionRef != null) {
+        // Learning items — glyph + today's reference, drawn inside the custom layout with our
+        // own bright pills (system addAction pills are OEM-recolored and ignore setColor).
+        val anyReaderButton = learningItems.isNotEmpty()
+        val pendingFor = learningItems.associate { item ->
             val intent = Intent(context, TextReaderActivity::class.java).apply {
-                putExtra(TextReaderActivity.EXTRA_MODE, "tehillim")
-                putExtra(TextReaderActivity.EXTRA_REF, tehillimActionRef)
-                putExtra(TextReaderActivity.EXTRA_TITLE, tehillimActionSpec.full)
+                putExtra(TextReaderActivity.EXTRA_MODE, "learning")
+                putExtra(TextReaderActivity.EXTRA_SEGMENT, item.pick.name)
+                putExtra(TextReaderActivity.EXTRA_DIASPORA, diaspora)
                 putExtra(TextReaderActivity.EXTRA_LANG, languageName)
                 putExtra(TextReaderActivity.EXTRA_NIKKUD, true)
                 putExtra(TextReaderActivity.EXTRA_TEAMIM, false)
-                putExtra(TextReaderActivity.EXTRA_ELUL_REF, elulRef ?: "")
-                data = android.net.Uri.parse("hebrewcal://reader/tehillim")
+                putExtra(TextReaderActivity.EXTRA_ADVANCED_DATE, chitasAdvancedDate)
+                data = android.net.Uri.parse("hebrewcal://reader/learning/${item.pick.name}")
             }
-            val pi = PendingIntent.getActivity(
-                context, TEHILLIM_ACTION_REQUEST_CODE, intent,
+            item.pick to PendingIntent.getActivity(
+                context, LEARNING_ACTION_REQUEST_CODE_BASE + item.pick.ordinal, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            expandedViews.setTextViewText(R.id.tv_btn_tehillim, expandedPills.tehillim)
-            expandedViews.setViewVisibility(R.id.tv_btn_tehillim, android.view.View.VISIBLE)
-            expandedViews.setOnClickPendingIntent(R.id.tv_btn_tehillim, pi)
-            remoteViews.setTextViewText(R.id.tv_btn_tehillim_c, collapsedPills.tehillim)
-            remoteViews.setViewVisibility(R.id.tv_btn_tehillim_c, android.view.View.VISIBLE)
-            remoteViews.setOnClickPendingIntent(R.id.tv_btn_tehillim_c, pi)
-            anyReaderButton = true
-        } else {
-            expandedViews.setViewVisibility(R.id.tv_btn_tehillim, android.view.View.GONE)
-            remoteViews.setViewVisibility(R.id.tv_btn_tehillim_c, android.view.View.GONE)
+        }
+        // Hebrew reads right to left whatever the system locale: the row starts on the right.
+        val rowDirection = if (isHeb) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
+        if (anyReaderButton) {
+            val collapsedItems = fitItems(
+                context, learningItems, false,
+                COLLAPSED_PILL_TEXT_SP, COLLAPSED_LAYOUT_PADDING_DP, COLLAPSED_PILL_PADDING_DP, COLLAPSED_PILL_GAP_DP
+            )
+            remoteViews.setInt(R.id.ll_learn_c, "setLayoutDirection", rowDirection)
+            collapsedItems.forEach { remoteViews.addView(R.id.ll_learn_c, itemView(context, it, 4f, pendingFor.getValue(it.pick))) }
+            val expandedItems = fitItems(
+                context, learningItems, true,
+                EXPANDED_PILL_TEXT_SP, EXPANDED_LAYOUT_PADDING_DP, EXPANDED_PILL_PADDING_DP, EXPANDED_PILL_GAP_DP
+            )
+            expandedViews.setInt(R.id.ll_learn_row1, "setLayoutDirection", rowDirection)
+            expandedViews.setInt(R.id.ll_learn_row2, "setLayoutDirection", rowDirection)
+            expandedItems.forEach {
+                expandedViews.addView(
+                    if (it.row == 0) R.id.ll_learn_row1 else R.id.ll_learn_row2,
+                    itemView(context, it, 6f, pendingFor.getValue(it.pick))
+                )
+            }
+            expandedViews.setViewVisibility(
+                R.id.ll_learn_row2,
+                if (expandedItems.any { it.row == 1 }) android.view.View.VISIBLE else android.view.View.GONE
+            )
         }
         // Time-limited prayers (Havdalah, candle lighting, ...) are standard notification
         // actions below the content, so the reader pills stay as they are.
@@ -307,66 +339,12 @@ object LockscreenNotificationBuilder {
             )
             NotificationCompat.Action.Builder(0, p.label, pi).build()
         }
-        if (parshaActionSpec != null) {
-            val intent = Intent(context, TextReaderActivity::class.java).apply {
-                putExtra(TextReaderActivity.EXTRA_MODE, "parsha")
-                putExtra(TextReaderActivity.EXTRA_REF, "")
-                putExtra(TextReaderActivity.EXTRA_TITLE, parshaActionSpec.full)
-                putExtra(TextReaderActivity.EXTRA_DIASPORA, diaspora)
-                putExtra(TextReaderActivity.EXTRA_LANG, languageName)
-                putExtra(TextReaderActivity.EXTRA_NIKKUD, true)
-                putExtra(TextReaderActivity.EXTRA_TEAMIM, true)
-                data = android.net.Uri.parse("hebrewcal://reader/parsha")
-            }
-            val pi = PendingIntent.getActivity(
-                context, PARSHA_ACTION_REQUEST_CODE, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            expandedViews.setTextViewText(R.id.tv_btn_parsha, expandedPills.parsha)
-            expandedViews.setViewVisibility(R.id.tv_btn_parsha, android.view.View.VISIBLE)
-            expandedViews.setOnClickPendingIntent(R.id.tv_btn_parsha, pi)
-            remoteViews.setTextViewText(R.id.tv_btn_parsha_c, collapsedPills.parsha)
-            remoteViews.setViewVisibility(R.id.tv_btn_parsha_c, android.view.View.VISIBLE)
-            remoteViews.setOnClickPendingIntent(R.id.tv_btn_parsha_c, pi)
-            anyReaderButton = true
-        } else {
-            expandedViews.setViewVisibility(R.id.tv_btn_parsha, android.view.View.GONE)
-            remoteViews.setViewVisibility(R.id.tv_btn_parsha_c, android.view.View.GONE)
-        }
-        if (chitasActionLabel != null) {
-            val intent = Intent(context, TextReaderActivity::class.java).apply {
-                putExtra(TextReaderActivity.EXTRA_MODE, "chitas")
-                putExtra(TextReaderActivity.EXTRA_REF, "")
-                putExtra(TextReaderActivity.EXTRA_TITLE, chitasActionLabel)
-                putExtra(TextReaderActivity.EXTRA_DIASPORA, diaspora)
-                putExtra(TextReaderActivity.EXTRA_LANG, languageName)
-                putExtra(TextReaderActivity.EXTRA_NIKKUD, true)
-                putExtra(TextReaderActivity.EXTRA_TEAMIM, false)
-                putExtra(TextReaderActivity.EXTRA_ELUL_REF, "")
-                putExtra(TextReaderActivity.EXTRA_ADVANCED_DATE, chitasAdvancedDate)
-                data = android.net.Uri.parse("hebrewcal://reader/chitas")
-            }
-            val pi = PendingIntent.getActivity(
-                context, CHITAS_ACTION_REQUEST_CODE, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            expandedViews.setTextViewText(R.id.tv_btn_chitas, expandedPills.chitas)
-            expandedViews.setViewVisibility(R.id.tv_btn_chitas, android.view.View.VISIBLE)
-            expandedViews.setOnClickPendingIntent(R.id.tv_btn_chitas, pi)
-            remoteViews.setTextViewText(R.id.tv_btn_chitas_c, collapsedPills.chitas)
-            remoteViews.setViewVisibility(R.id.tv_btn_chitas_c, android.view.View.VISIBLE)
-            remoteViews.setOnClickPendingIntent(R.id.tv_btn_chitas_c, pi)
-            anyReaderButton = true
-        } else {
-            expandedViews.setViewVisibility(R.id.tv_btn_chitas, android.view.View.GONE)
-            remoteViews.setViewVisibility(R.id.tv_btn_chitas_c, android.view.View.GONE)
-        }
         expandedViews.setViewVisibility(
             R.id.ll_reader_buttons,
             if (anyReaderButton) android.view.View.VISIBLE else android.view.View.GONE
         )
         remoteViews.setViewVisibility(
-            R.id.ll_reader_buttons_c,
+            R.id.ll_learn_c,
             if (anyReaderButton) android.view.View.VISIBLE else android.view.View.GONE
         )
         if (anyReaderButton) {
