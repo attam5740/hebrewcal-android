@@ -18,6 +18,17 @@ which is what F-Droid shows.
 - **Notification learning items** show a glyph and the reference, and wrap onto two rows when
   they do not fit on one, and go glyph-only when the collapsed row is tight. The widget shows a
   row of glyphs when it is small.
+- **Personal dates**: add a yahrzeit, Hebrew birthday (with bar/bat mitzvah at 13/12) or wedding
+  date in Settings → Personal dates. Enter the Gregorian date (with "after sunset") or the Hebrew
+  one; it recurs on the Hebrew date, following the Adar and 30th-of-month rules. Marked with a rose
+  dot on the calendar and month widget, listed in the day sheet (with "+ Add a personal date on
+  this day"), and shown in the notification on the day, and from the evening before for a yahrzeit
+  ("begins tonight — light a candle").
+- **Advance reminders** for personal dates, with a lead time you choose, stay in the notification
+  and on the date widget until the date. Each has a 🔕 button to silence it for that occurrence,
+  and one alert sounds when the reminder period starts. Personal dates are kept in the settings
+  backup file.
+- **Chanukah candle count**: "Chanukah 🕯️3" / "חנוכה 🕯️3" on each of the eight days.
 
 ### Changed
 - **Chitas is now part of the picks**: Tehilim, Parsha and Tanya replace the separate Chitas

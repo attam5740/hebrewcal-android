@@ -51,6 +51,11 @@ See the [changelog](CHANGELOG.md) for what is new.
   and reference, wrapping to two rows, and go glyph-only when the collapsed row is tight; a small
   widget shows a row of glyphs. This replaces the old Chitas button; existing Chitas users are
   moved to Tehilim + Parsha + Tanya
+- **Personal dates** — yahrzeit, Hebrew birthday (bar/bat mitzvah at 13/12) and wedding, entered
+  by Gregorian date (with "after sunset") or Hebrew date, recurring on the Hebrew date. Rose dot on
+  the calendar and month widget, day-sheet list, notification on the day (from the evening before
+  for a yahrzeit), and advance reminders you can silence per occurrence; kept in the settings backup
+- **Chanukah candles** — "Chanukah 🕯️3" for each of the eight days
 - **Tanya** text from Kehot Publication Society (CC BY-NC 4.0) via Sefaria
 - **Daf Yomi** — today's daf with a tractate/daf navigator. Talmud text: William Davidson
   Edition (Koren), CC BY-NC, via Sefaria
