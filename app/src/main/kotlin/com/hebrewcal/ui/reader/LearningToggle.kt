@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -28,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -85,12 +85,16 @@ internal fun LearningToggle(
         val shape = RoundedCornerShape(50)
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
+        val textStyle = LocalTextStyle.current
         BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
             val labels = picks.map { if (hebrew) it.labelHe else it.labelEn }
             val mode = with(density) {
-                fun widths(size: Float) = labels.map { measurer.measure(it, TextStyle(fontSize = size.sp), maxLines = 1).size.width.toFloat() }
-                // Row border + padding (2 * 3dp), spacing, and each segment's 10dp side padding and 6dp glyph gap.
-                val padding = (6.dp + 2.dp * (picks.size - 1) + (10.dp * 2 + 6.dp) * picks.size).toPx()
+                // Measured in the style the labels are drawn in (font family, weight), only the size changed.
+                fun widths(size: Float) = labels.map {
+                    measurer.measure(it, textStyle.copy(fontSize = size.sp), maxLines = 1).size.width.toFloat()
+                }
+                // Row border + padding (2 * 3dp), spacing, and each segment's side padding and glyph gap.
+                val padding = (6.dp + 2.dp * (picks.size - 1) + (SEGMENT_SIDE * 2 + GLYPH_GAP) * picks.size).toPx()
                 LearningToggleLayout.mode(constraints.maxWidth.toFloat(), widths(14f), 24.dp.toPx(), padding, widths(11f))
             }
             Row(
@@ -113,13 +117,13 @@ internal fun LearningToggle(
                             .then(if (on) Modifier.border(1.dp, ACTIVE_GOLD.copy(alpha = 0.6f), segment) else Modifier)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(pick) }
                             .semantics { role = Role.Tab; this.selected = on; contentDescription = pick.labelEn }
-                            .padding(vertical = 8.dp),
+                            .padding(horizontal = SEGMENT_SIDE, vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         LearningGlyph(pick, ink, Modifier.size(24.dp))
                         if (mode != LearningToggleLayout.Mode.GLYPH_ONLY) {
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(GLYPH_GAP))
                             Text(
                                 label, color = if (on) Color.White else ink,
                                 fontSize = if (mode == LearningToggleLayout.Mode.FULL) 14.sp else 11.sp,
@@ -132,3 +136,7 @@ internal fun LearningToggle(
         }
     }
 }
+
+/** Each segment's inner side padding and its glyph-to-label gap; the layout counts both. */
+private val SEGMENT_SIDE = 4.dp
+private val GLYPH_GAP = 6.dp

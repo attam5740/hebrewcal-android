@@ -15,7 +15,7 @@ data class SefariaText(
     /**
      * Sefaria's neighbouring chapter refs ("Genesis 31"), null at a book's ends. They are relative
      * to the last/first chapter of the *requested* range, so only a whole-chapter fetch's are
-     * reliable for the text actually shown (see [LegWindow]).
+     * reliable for the text actually shown.
      */
     val next: String? = null,
     val prev: String? = null

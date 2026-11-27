@@ -6,29 +6,35 @@ import androidx.lifecycle.viewModelScope
 import com.hebrewcal.data.ChitasSchedule
 import com.hebrewcal.data.ChitasSections
 import com.hebrewcal.data.DafSequence
-import com.hebrewcal.data.SegmentPortions
-import com.hebrewcal.data.LegWindow
+import com.hebrewcal.data.ElulTehillim
+import com.hebrewcal.data.LearningPick
+import com.hebrewcal.data.NavBooks
 import com.hebrewcal.data.ParshaRef
-import com.hebrewcal.data.SectionTitle
 import com.hebrewcal.data.Reading
-import com.hebrewcal.data.ReaderButtons
 import com.hebrewcal.data.ReaderWindow
 import com.hebrewcal.data.ReaderWindows
 import com.hebrewcal.data.SefariaRepository
-import com.hebrewcal.data.TehillimSchedule
-import com.hebrewcal.data.Tefillot
+import com.hebrewcal.data.SefariaText
+import com.hebrewcal.data.SegmentPortion
+import com.hebrewcal.data.SegmentPortions
 import com.hebrewcal.data.TikkunLayout
 import com.hebrewcal.data.TikkunLayoutRepository
 import com.hebrewcal.data.TorahNavigation
 import com.hebrewcal.data.TorahNavigationRepository
-import com.hebrewcal.data.SefariaText
+import com.hebrewcal.data.UserPreferences
 import com.hebrewcal.data.UserPreferencesRepository
+import com.hebrewcal.data.ZmanimRepository
+import com.hebrewcal.data.chitasAdvancedDate
+import java.time.LocalDate
+import java.util.Date
+import java.util.TimeZone
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -64,30 +70,16 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         val extendingDown: Boolean = false,
         /** Sections added at the top by the last prepend; the UI consumes this to keep its scroll still. */
         val prependedSections: Int = 0,
-        /** Chitas only: one parsed text per leg (null = not fetched), and the legs' en/he headings. */
-        val legs: List<SefariaText?>? = null,
-        val legTitles: List<SectionTitle>? = null,
-        /** Chitas only: per leg, true when the day genuinely has no portion (blank ref, not a failed fetch). */
-        val legBlank: List<Boolean>? = null,
-        /**
-         * Chitas only, index-aligned with [legs]: each leg's growing window (null = no portion that
-         * day or not fetched, so it cannot extend). Supersedes [legs] for rendering.
-         */
-        val legWindows: List<LegWindow?>? = null,
-        /** Chitas only, per leg: (extending up, extending down). */
-        val legExtending: List<Pair<Boolean, Boolean>> = emptyList(),
-        /** Chitas only, per leg: (last up attempt failed, last down attempt failed), for a retry line. */
-        val legFailed: List<Pair<Boolean, Boolean>> = emptyList(),
-        /** The ref the reader is showing (the navigator opens near it); empty for Chitas and prayers. */
+        /** The segment has nothing for this week or day (not a failure); the reader shows a quiet line. */
+        val unavailable: Boolean = false,
+        /** Portion segment opened on today's portion: today's aliyah (0 = Rishon .. 6 = Shevi'i); else null. */
+        val openAliyah: Int? = null,
+        /** The ref the reader is showing (the navigator opens near it); empty for prayers. */
         val ref: String = ""
     )
-    data class WeekInfo(val parsha: ParshaRef? = null)
-    private data class Position(val ref: String, val title: String, val aliyot: List<String>)
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
-    private val _week = MutableStateFlow(WeekInfo())
-    val week: StateFlow<WeekInfo> = _week
 
     val textSize = prefsRepo.preferences.map { it.readerTextSizeSp }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 18f)
@@ -98,34 +90,185 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     private var loadedKey: String? = null
     private var diasporaPref = true
     private var elulRefPref = ""
-    private var lastTehillim: Position? = null
-    private var lastTorah: Position? = null
     private var extendJob: Job? = null
-    /** The Chitas day last opened (its nightfall-advanced date and title), so the navigator can lead back to it. */
-    private var lastChitas: Pair<String, String>? = null
-    /** Set while the reader is somewhere the Chitas navigator led to: the day to return to. */
-    val chitasReturn = MutableStateFlow<Pair<String, String>?>(null)
-    /** Today's Tanya start ref (from the daily calendar), so the Tanya navigator opens at the lesson. */
-    val tanyaToday = MutableStateFlow<String?>(null)
-    /** Chitas: one in-flight extension per leg, so the legs never wait on each other. */
-    private val legJobs = HashMap<Int, Job>()
     private var loadJob: Job? = null
     private var generation = 0
     private var started = false
 
+    // --- Learning segments ---
+
+    private val _segments = MutableStateFlow(SegmentState(emptyList(), null))
+    /** The user's picks as toggle segments, and the one selected. */
+    val segments: StateFlow<SegmentState> = _segments
+    /**
+     * The segment whose content is on screen. Unlike [SegmentState.active] it may be a segment the
+     * user has not picked (the day sheet opened a Tehillim portion); null for prayers.
+     */
+    private var currentPick: LearningPick? = null
+    /** What a segment showed when the reader left it, restored on return. */
+    private data class Saved(val state: UiState, val window: ReaderWindow?, val loadedKey: String?)
+    private val saved = HashMap<LearningPick, Saved>()
+    /** The nightfall-advanced day [saved] and the day caches belong to. */
+    private var segmentsDate: LocalDate? = null
+    /** The day the intent asked for (the day sheet's browsed day, a notification's); else today, recomputed. */
+    private var pinnedDate: LocalDate? = null
+    private var weeklyCache: ParshaRef? = null
+    private var dailyCache: ParshaRef? = null
+    private var tomorrowCache: ParshaRef? = null
+    /** Resolving a segment's portion (calendar fetches) before its text loads. */
+    private var resolveJob: Job? = null
+    private var hebrewTitles = false
+    private var latestPrefs: UserPreferences? = null
+    /** Set when the Haftarah segment opens on a week with several haftarot: the UI offers the choice. */
+    val haftarahChoices = MutableStateFlow<List<Reading>>(emptyList())
+
+    init {
+        viewModelScope.launch {
+            prefsRepo.preferences.collect { p ->
+                latestPrefs = p
+                onPicks(p.orderedPicks())
+            }
+        }
+    }
+
+    /** The picks changed (or first arrived): update the toggle; leave a segment the user unpicked. */
+    private fun onPicks(picks: List<LearningPick>) {
+        val before = _segments.value
+        if (before.picks == picks) return
+        var next = before.withPicks(picks)
+        val cur = currentPick
+        if (next.active == null && cur != null && cur in picks) next = next.select(cur)
+        _segments.value = next
+        val a = next.active
+        if (before.active != null && a != null && a != before.active) openSegment(a)
+    }
+
     /**
      * The activity's opening load, once per ViewModel: after a rotation the reader keeps
      * whatever it has navigated or scrolled to instead of reloading the intent's ref.
+     * Mode `learning` (and the legacy `chitas`) opens the learning reader on [segment] or the
+     * first enabled pick; any other mode opens its ref as the content of the matching segment.
      */
     fun start(mode: String, ref: String, title: String, diaspora: Boolean, elulRef: String = "",
-              presetAliyot: List<String> = emptyList(), advancedDate: String = "") {
+              presetAliyot: List<String> = emptyList(), advancedDate: String = "",
+              segment: String? = null, hebrew: Boolean = false) {
         if (started) return
         started = true
-        load(mode, ref, title, diaspora, elulRef, presetAliyot, advancedDate)
+        diasporaPref = diaspora
+        hebrewTitles = hebrew
+        pinnedDate = advancedDate.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        if (mode == "learning" || mode == "chitas") {
+            _state.value = UiState(loading = true, title = title)
+            viewModelScope.launch {
+                val prefs = runCatching { prefsRepo.preferences.first() }.getOrNull()
+                latestPrefs = prefs ?: latestPrefs
+                val picks = prefs?.orderedPicks() ?: _segments.value.picks
+                if (_segments.value.picks != picks) _segments.value = _segments.value.withPicks(picks)
+                openSegment(SegmentState.openingPick(mode, segment, picks))
+            }
+            return
+        }
+        currentPick = SegmentState.pickForMode(mode)
+        _segments.value = _segments.value.showing(currentPick)
+        // So the first switch to another segment keeps this content for its segment.
+        segmentsDate = pinnedDate ?: advancedToday()
+        load(mode, ref, title, diaspora, elulRef, presetAliyot)
     }
 
+    /**
+     * Shows segment [pick]: what it showed when last left (same day), else today's portion.
+     * The segment being left is kept as it is, unless it was still loading or had failed.
+     */
+    fun openSegment(pick: LearningPick) {
+        val date = pinnedDate ?: advancedToday()
+        val newDay = date != segmentsDate
+        if (newDay) {
+            // A new day (nightfall passed): every segment starts again on the new day's portion.
+            saved.clear(); segmentsDate = date
+            weeklyCache = null; dailyCache = null; tomorrowCache = null
+        }
+        val cur = currentPick
+        val s = _state.value
+        // Already showing (or loading) it; a failed segment retries.
+        if (cur == pick && s.error == null) return
+        // The segment being left is kept, unless it belongs to the day just ended.
+        if (!newDay && cur != null && cur != pick && !s.loading && s.error == null) saved[cur] = Saved(s, window, loadedKey)
+        currentPick = pick
+        _segments.value = _segments.value.showing(pick)
+        resolveJob?.cancel(); loadJob?.cancel(); extendJob?.cancel()
+        generation++
+        haftarahChoices.value = emptyList()
+        saved[pick]?.let { back ->
+            window = back.window; loadedKey = back.loadedKey
+            _state.value = back.state.copy(extendingUp = false, extendingDown = false, prependedSections = 0)
+            return
+        }
+        window = null; loadedKey = null
+        val label = if (hebrewTitles) pick.labelHe else pick.labelEn
+        val mode = SegmentState.modeFor(pick)
+        _state.value = UiState(loading = true, title = label, mode = mode)
+        resolveJob = viewModelScope.launch {
+            val needsWeekly = pick == LearningPick.PORTION || pick == LearningPick.HAFTARAH
+            val needsDaily = pick == LearningPick.TANYA || pick == LearningPick.DAF
+            val weekly = if (!needsWeekly) null else (weeklyCache
+                ?: repo.parshaFor(ChitasSchedule.parshaDateFor(date), diasporaPref).getOrNull()?.also { weeklyCache = it })
+            val daily = if (!needsDaily) null else (dailyCache
+                ?: repo.dayFor(date, diasporaPref).getOrNull()?.also { dailyCache = it })
+            if ((needsWeekly && weekly == null) || (needsDaily && daily == null)) {
+                _state.value = UiState(loading = false, error = OFFLINE, title = label, mode = mode)
+                markResult(pick, ok = false)
+                return@launch
+            }
+            // Tomorrow's start ends today's Tanya lesson; without it the lesson is just its start.
+            val tomorrow = if (pick != LearningPick.TANYA || daily?.tanyaRef.isNullOrBlank()) null else (tomorrowCache
+                ?: repo.dayFor(date.plusDays(1), diasporaPref).getOrNull()?.also { tomorrowCache = it })
+            val jd = com.kosherjava.zmanim.hebrewcalendar.JewishDate(date)
+            val elul = if (pick == LearningPick.TEHILIM && latestPrefs?.showElulTehillim != false)
+                ElulTehillim.portionFor(jd.jewishMonth, jd.jewishDayOfMonth)?.sefariaRef.orEmpty() else ""
+            val portion = SegmentPortions.portion(
+                pick, date, jd.jewishDayOfMonth, jd.daysInJewishMonth, weekly, daily, tomorrow, elul, hebrewTitles
+            )
+            when (portion) {
+                SegmentPortion.Unavailable -> {
+                    _state.value = UiState(loading = false, title = label, mode = mode, unavailable = true)
+                    markResult(pick, ok = true)
+                }
+                is SegmentPortion.Daf -> loadDaf(portion.indices, portion.title)
+                is SegmentPortion.Text -> {
+                    load(portion.mode, portion.ref, portion.title, diasporaPref, portion.elulRef, portion.aliyot,
+                        trimLast = portion.trimLast, fallbackRef = if (pick == LearningPick.TANYA) daily?.tanyaRef.orEmpty() else "",
+                        openAliyah = portion.openAliyah)
+                    // A festival week with several haftarot: the first opens, and the reader offers the others.
+                    if (pick == LearningPick.HAFTARAH) weekly?.haftarot?.takeIf { it.size > 1 }?.let { haftarahChoices.value = it }
+                }
+            }
+        }
+    }
+
+    /** Turns a pick on or off; the toggle follows through [segments]. Same preference as Settings. */
+    fun togglePick(pick: LearningPick) = viewModelScope.launch { prefsRepo.toggleLearningPick(pick) }
+
+    private fun markResult(pick: LearningPick?, ok: Boolean) {
+        if (pick != null) _segments.value = _segments.value.withResult(pick, ok)
+    }
+
+    /** Today's nightfall-advanced date at the user's location (civil date without one). */
+    private fun advancedToday(): LocalDate {
+        val now = Date()
+        val tz = TimeZone.getDefault()
+        val p = latestPrefs
+        val tzet = p?.let { runCatching { ZmanimRepository().getTzetHakochavim(it.zmanimManualLat, it.zmanimManualLng, tz, now) }.getOrNull() }
+        return LocalDate.parse(chitasAdvancedDate(now, tz, tzet))
+    }
+
+    /**
+     * Loads [ref] in [mode]. For a day's Tanya lesson, [trimLast] drops its final segment (tomorrow's
+     * start), and when the lesson's range cannot be had, [fallbackRef] (the lesson's start) is shown
+     * untrimmed instead. [openAliyah] is passed through to the state for the Portion segment.
+     */
     fun load(mode: String, ref: String, title: String, diaspora: Boolean, elulRef: String = "",
-             presetAliyot: List<String> = emptyList(), advancedDate: String = "") {
+             presetAliyot: List<String> = emptyList(), trimLast: Boolean = false, fallbackRef: String = "",
+             openAliyah: Int? = null) {
         if (mode == "daf") {
             // The ref is "first-last" DafSequence indices (see loadDaf).
             val first = ref.substringBefore('-').toIntOrNull()
@@ -136,114 +279,65 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
         }
-        val key = "$mode|$ref|$diaspora|$elulRef|$advancedDate"
+        val key = "$mode|$ref|$diaspora|$elulRef|$trimLast"
         if (loadedKey == key) return
         loadedKey = key
         diasporaPref = diaspora
         if (mode == "tehillim") elulRefPref = elulRef
-        if (mode == "chitas") { lastChitas = advancedDate to title; chitasReturn.value = null }
         extendJob?.cancel()
-        legJobs.values.forEach { it.cancel() }; legJobs.clear()
         generation++
         window = null
         _state.value = UiState(loading = true, title = title, mode = mode)
-        ensureWeek()
+        val pick = currentPick
         // A newer load supersedes one still in flight, so a slow earlier fetch cannot land last.
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            val resolvedRef: String
+            var resolvedRef: String
             var resolvedTitle = title
             var aliyot: List<String> = presetAliyot
-            var chitasTitles: List<SectionTitle>? = null
-            var tanyaFetchFailed = false
-            var trimTanya = false
-            var tanyaStartRef = ""
-            var tanyaFromStart = false
             if (mode == "parsha" && ref.isBlank()) {
                 val p = repo.currentParsha(diaspora).getOrNull()
-                if (p == null) { _state.value = UiState(loading = false, error = OFFLINE, title = title, mode = mode); return@launch }
+                if (p == null) {
+                    _state.value = UiState(loading = false, error = OFFLINE, title = title, mode = mode)
+                    markResult(pick, ok = false); return@launch
+                }
                 resolvedRef = p.sefariaRef; aliyot = p.aliyot
                 if (resolvedTitle.isBlank()) resolvedTitle = p.heRef
-            } else if (mode == "chitas") {
-                val advanced = runCatching { java.time.LocalDate.parse(advancedDate) }.getOrElse { java.time.LocalDate.now() }
-                val weekly = repo.parshaFor(ChitasSchedule.parshaDateFor(advanced), diaspora).getOrNull()
-                val daily = repo.parshaFor(advanced, diaspora).getOrNull()
-                // Tomorrow's start ends today's lesson; if unavailable the leg shows just the start segment.
-                val tomorrow = if (ref.isBlank() && !daily?.tanyaRef.isNullOrBlank())
-                    repo.parshaFor(advanced.plusDays(1), diaspora).getOrNull() else null
-                // Without the day's own response the Tanya leg is blanked (the Shabbat's Tanya would be the wrong day's).
-                tanyaFetchFailed = weekly != null && daily == null
-                val p = weekly?.let { w ->
-                    daily?.let { ChitasSchedule.withDailyTanya(w, it) } ?: w.copy(tanyaRef = "", tanyaLabel = "", tanyaLabelHe = "")
-                }
-                if (p == null && ref.isBlank()) { _state.value = UiState(loading = false, error = OFFLINE, title = title, mode = mode); return@launch }
-                val portion = p?.let {
-                    val jd = com.kosherjava.zmanim.hebrewcalendar.JewishDate(advanced)
-                    ChitasSchedule.portionFor(advanced, jd.jewishDayOfMonth, jd.daysInJewishMonth, it)
-                }
-                // Headings are built however the ref was obtained; a section without one could not be unfolded.
-                chitasTitles = if (portion != null) {
-                    val en = ChitasSchedule.legTitles(portion, false)
-                    val he = ChitasSchedule.legTitles(portion, true)
-                    en.indices.map { SectionTitle(en[it], he[it]) }
-                } else listOf(SectionTitle("Chumash", "חומש"), SectionTitle("Tehillim", "תהילים"), SectionTitle("Tanya", "תניא"))
-                val tanyaLeg = p?.let { ChitasSchedule.tanyaLegRef(it, tomorrow) }
-                tanyaStartRef = p?.tanyaRef.orEmpty()
-                tanyaToday.value = tanyaStartRef.ifBlank { null }
-                trimTanya = ref.isBlank() && tanyaLeg?.trimLast == true
-                resolvedRef = if (ref.isNotBlank()) ref else listOf(portion!!.chumashRef, portion.tehillimRef, tanyaLeg!!.ref)
-                    .joinToString(Tefillot.REF_SEPARATOR)
-                if (resolvedTitle.isBlank()) resolvedTitle = "Chitas"
             } else resolvedRef = ref
             val bookNameEn = if (mode == "parsha" || mode == "haftarah") resolvedRef.substringBefore('.', "").ifBlank { null } else null
-            val chitas = mode == "chitas"
-            if (chitas) {
-                var legs = fetchLegs(resolvedRef, cacheFirst = false)
+            var result = fetchCombined(resolvedRef, cacheFirst = mode == "tefillah")
+            var trim = trimLast
+            if (mode == "tanya" && fallbackRef.isNotBlank() && fallbackRef != resolvedRef && result.getOrNull()?.chapters?.none { it.verses.isNotEmpty() } != false) {
                 // The range could not be had (offline with only the start segment cached, a failed
-                // request): fall back to the start segment, untrimmed, as before the range existed.
-                if (trimTanya && legs != null && legs.getOrNull(2) == null && tanyaStartRef.isNotBlank()) {
-                    val start = repo.fetchText(tanyaStartRef).getOrNull()
-                        ?.takeIf { t -> t.chapters.any { it.verses.isNotEmpty() } }
-                    if (start != null) { legs = legs.toMutableList().also { it[2] = start }; tanyaFromStart = true }
-                    trimTanya = false
-                }
-                legs = legs?.let { ChitasSections.legsAfterTrim(it, trimTanya) }
-                if (legs == null) {
-                    _state.value = UiState(false, OFFLINE, resolvedTitle, null, mode)
-                } else {
-                    window = null // three separate texts, not one range to keep reading through
-                    val legRefs = ChitasSections.splitRefs(resolvedRef)
-                    // Each leg grows on its own; the start-segment fallback is windowed by its own ref, untrimmed.
-                    val windows = legs.mapIndexed { i, t ->
-                        val r = if (i == 2 && tanyaFromStart) tanyaStartRef else legRefs.getOrElse(i) { "" }
-                        if (t == null || r.isBlank()) null else LegWindow.start(r, t, trimmed = i == 2 && trimTanya)
-                    }
-                    _state.value = UiState(false, null, resolvedTitle, SefariaText(resolvedTitle, emptyList()), mode,
-                        legs = legs, legTitles = chitasTitles,
-                        legBlank = legRefs.mapIndexed { i, r ->
-                            r.isEmpty() && !(i == 2 && tanyaFetchFailed)
-                        },
-                        legWindows = windows,
-                        legExtending = legs.map { false to false },
-                        legFailed = legs.map { false to false })
-                }
-                return@launch
+                // request): fall back to the lesson's start segment, untrimmed.
+                val start = repo.fetchText(fallbackRef)
+                if (start.isSuccess) { result = start; resolvedRef = fallbackRef; trim = false }
             }
-            fetchCombined(resolvedRef, cacheFirst = mode == "tefillah").fold(
-                onSuccess = { text ->
-                    // A Chitas day is three separate texts, not one range to keep reading through.
-                    val w = ReaderWindows.fromRef(resolvedRef, text); window = w
+            result.fold(
+                onSuccess = { fetched ->
+                    val text = ChitasSections.lessonAfterTrim(fetched, trim)
+                    // A Tanya lesson outside the numbered chapters (a foreword's paragraphs) has no
+                    // chapter to continue into, so it does not grow.
+                    val w = if (mode == "tanya" && !isTanyaChapterRef(resolvedRef)) null else ReaderWindows.fromRef(resolvedRef, text)
+                    window = w
                     val elulText = if (mode == "tehillim" && elulRef.isNotBlank()) repo.fetchText(elulRef).getOrNull() else null
                     val tikkunLines = if (mode == "parsha") TikkunLayout.parseTorahRef(resolvedRef)?.let { tikkunRepo.linesFor(it) } else null
                     val finalTitle = resolvedTitle.ifBlank { text.heRef }
-                    val pos = Position(resolvedRef, finalTitle, aliyot)
-                    if (mode == "tehillim") lastTehillim = pos else if (mode == "parsha") lastTorah = pos
-                    _state.value = UiState(false, null, finalTitle, text, mode, bookNameEn, aliyot, elulText, tikkunLines, ref = resolvedRef)
+                    _state.value = UiState(false, null, finalTitle, text, mode, bookNameEn, aliyot, elulText, tikkunLines,
+                        openAliyah = openAliyah, ref = resolvedRef)
+                    markResult(pick, ok = true)
                 },
-                onFailure = { _state.value = UiState(false, OFFLINE, resolvedTitle, null, mode, bookNameEn, aliyot) }
+                onFailure = {
+                    _state.value = UiState(false, OFFLINE, resolvedTitle, null, mode, bookNameEn, aliyot)
+                    markResult(pick, ok = false)
+                }
             )
         }
     }
+
+    /** "Tanya, Part I; Likkutei Amarim 12:3-13:5" is; "…, Foreword 1-9" (paragraphs, not chapters) is not. */
+    private fun isTanyaChapterRef(ref: String): Boolean =
+        NavBooks.TANYA.any { ref.startsWith(it.ref) && ref.removePrefix(it.ref).trim().firstOrNull()?.isDigit() == true }
 
     /**
      * Daf mode: opens the [DafSequence] sections [indices] (today's amud, or a daf and its Mishnah
@@ -255,11 +349,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         if (loadedKey == key) return
         loadedKey = key
         extendJob?.cancel()
-        legJobs.values.forEach { it.cancel() }; legJobs.clear()
         generation++
         window = null
         _state.value = UiState(loading = true, title = title, mode = "daf")
-        ensureWeek()
+        val pick = currentPick
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val chapters = ArrayList<com.hebrewcal.data.Chapter>()
@@ -268,10 +361,12 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 chapters += ch
             }
             if (chapters.isEmpty()) {
-                _state.value = UiState(loading = false, error = OFFLINE, title = title, mode = "daf"); return@launch
+                _state.value = UiState(loading = false, error = OFFLINE, title = title, mode = "daf")
+                markResult(pick, ok = false); return@launch
             }
             window = ReaderWindow(DafSequence.BOOK, chapters, chapters.first().number, chapters.last().number, false, false)
             _state.value = UiState(false, null, title, SefariaText(title, chapters), "daf", ref = DafSequence.ref(chapters.first().number))
+            markResult(pick, ok = true)
         }
     }
 
@@ -305,61 +400,19 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Refs joined with [Tefillot.REF_SEPARATOR], each kept as its own leg (verses and chapter
-     * numbers untouched). A blank or failed leg is null; null overall when every leg failed.
+     * Jump to any chapter or parsha from the navigator: it replaces the content of the segment
+     * whose mode it is (the active one, as the navigator follows the active segment).
      */
-    private suspend fun fetchLegs(ref: String, cacheFirst: Boolean): List<SefariaText?>? {
-        val legs = kotlinx.coroutines.coroutineScope {
-            ChitasSections.splitRefs(ref).map { r ->
-                async {
-                    if (r.isEmpty()) null
-                    else (if (cacheFirst) repo.fetchTextCacheFirst(r) else repo.fetchText(r)).getOrNull()
-                        ?.takeIf { t -> t.chapters.any { it.verses.isNotEmpty() } }
-                }
-            }.map { it.await() }
-        }
-        return legs.takeIf { l -> l.any { it != null } }
-    }
-
-    /** Jump to any Tehillim chapter or Torah chapter/parsha from the navigation dial. */
     fun navigateTo(mode: String, ref: String, title: String, aliyot: List<String> = emptyList()) {
-        // Leaving Chitas through its navigator: remember the day so a button can lead back.
-        val back = if (_state.value.mode == "chitas") lastChitas else chitasReturn.value
+        resolveJob?.cancel()
+        haftarahChoices.value = emptyList()
+        currentPick = SegmentState.pickForMode(mode)
+        _segments.value = _segments.value.showing(currentPick)
         load(mode, ref, title, diaspora = diasporaPref, elulRef = if (mode == "tehillim") elulRefPref else "", presetAliyot = aliyot)
-        chitasReturn.value = back
-    }
-
-    /** Back to the Chitas day the navigator left. */
-    fun returnToChitas() {
-        val back = chitasReturn.value ?: return
-        load("chitas", "", back.second, diasporaPref, advancedDate = back.first)
-    }
-
-    /** Tehillim ⇄ Torah: the last place visited in that mode this session, else today's / this week's. */
-    fun toggleMode(hebrew: Boolean) {
-        val s = _state.value
-        if (s.mode == "tehillim") {
-            val p = lastTorah
-            if (p != null) navigateTo("parsha", p.ref, p.title, p.aliyot)
-            else load("parsha", "", if (hebrew) "פרשת השבוע" else "Weekly Parsha", diasporaPref)
-        } else {
-            val p = lastTehillim
-            if (p != null) navigateTo("tehillim", p.ref, p.title)
-            else {
-                val jd = com.kosherjava.zmanim.hebrewcalendar.JewishDate()
-                val portion = TehillimSchedule.portionFor(jd.jewishDayOfMonth, jd.daysInJewishMonth)
-                navigateTo("tehillim", portion.sefariaRef, ReaderButtons.tehillimLabel(portion, hebrew))
-            }
-        }
     }
 
     fun openHaftarah(r: Reading, hebrew: Boolean) =
-        load("haftarah", r.dottedRef, (if (hebrew) "הפטרה · " else "Haftarah · ") + (if (hebrew) r.nameHe else r.nameEn), diasporaPref)
-
-    private fun ensureWeek() {
-        if (_week.value.parsha != null) return
-        viewModelScope.launch { repo.currentParsha(diasporaPref).getOrNull()?.let { _week.value = WeekInfo(it) } }
-    }
+        navigateTo("haftarah", r.dottedRef, (if (hebrew) "הפטרה · " else "Haftarah · ") + (if (hebrew) r.nameHe else r.nameEn))
 
     fun extendDown() = extend(down = true)
     fun extendUp() = extend(down = false)
@@ -403,7 +456,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 w = grown
                 if (grewNothing) continue
                 // The window really changed; let an explicit reload of the same key (e.g. the
-                // banner's "this week's parsha" tap) rebuild it instead of short-circuiting.
+                // navigator picking the place being read) rebuild it instead of short-circuiting.
                 loadedKey = null
                 break
             }
@@ -423,65 +476,11 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * Chitas: grows leg [index] by one step up or down. A step may need two fetches (completing
-     * an edge chapter that turns out already complete, then the neighbouring chapter), so it keeps
-     * going until the leg has gained a block, the book ends, or [MAX_LEG_FETCHES] is reached. A
-     * failed fetch stops it and marks that leg and direction failed; nothing is retried here.
-     */
-    fun extendLeg(index: Int, down: Boolean) {
-        val s = _state.value
-        if (s.mode != "chitas" || s.loading) return
-        val start = s.legWindows?.getOrNull(index) ?: return
-        if (legJobs[index]?.isActive == true) return
-        if (start.nextFetch(down) == null) return
-        val gen = generation
-        _state.value = s.copy(
-            legExtending = s.legExtending.withSide(index, down, true),
-            legFailed = s.legFailed.withSide(index, down, false)
-        )
-        legJobs[index] = viewModelScope.launch {
-            var w = start
-            var failed = false
-            var fetches = 0
-            while (fetches < MAX_LEG_FETCHES) {
-                val ref = w.nextFetch(down) ?: break
-                fetches++
-                val fetched = repo.fetchText(ref).getOrNull()?.takeIf { t -> t.chapters.any { it.verses.isNotEmpty() } }
-                if (gen != generation) return@launch
-                if (fetched == null) { failed = true; break }
-                val next = w.applied(down, ref, fetched)
-                // The response lacked the chapter asked for: report it rather than stop silently,
-                // or the trigger stays live and refetches on every scroll for nothing.
-                if (next === w) { failed = true; break }
-                val grew = next.blocksAdded(w) > 0
-                w = next
-                if (grew) break
-            }
-            if (gen != generation) return@launch
-            val cur = _state.value
-            // Only this leg's job writes this leg's window, so replacing it cannot lose another update.
-            // Edge facts learnt before a failure (a chapter found complete, its neighbour) are kept;
-            // they add no visible text and spare the retry a fetch.
-            val windows = cur.legWindows?.toMutableList()?.also { it[index] = w }
-            _state.value = cur.copy(
-                legWindows = windows,
-                legExtending = cur.legExtending.withSide(index, down, false),
-                legFailed = cur.legFailed.withSide(index, down, failed)
-            )
-        }
-    }
-
-    private fun List<Pair<Boolean, Boolean>>.withSide(i: Int, down: Boolean, v: Boolean) =
-        mapIndexed { k, p -> if (k != i) p else if (down) p.first to v else v to p.second }
-
     fun consumedPrepend() { _state.value = _state.value.copy(prependedSections = 0) }
 
     fun setTextSize(sp: Float) = viewModelScope.launch { prefsRepo.updateReaderTextSize(sp) }
 
     companion object {
         const val OFFLINE = "offline"
-        /** Per extension gesture: complete the edge chapter, then its neighbour, with slack. */
-        private const val MAX_LEG_FETCHES = 4
     }
 }

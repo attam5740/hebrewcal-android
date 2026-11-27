@@ -122,31 +122,23 @@ class TanyaSpanTest {
     @Test fun depthOneNodeLegIsTrimmed() {
         // The last paragraph of 1-9 (9) is tomorrow's start, so the leg is marked for trimming.
         assertEquals(TanyaLeg("$foreword 1-9", true), ChitasSchedule.tanyaLegRef(day("$foreword 1"), day("$foreword 9")))
-        val r = ChitasSections.legsAfterTrim(listOf(null, null, text(1 to 1..9)), true)
-        assertEquals((1..8).toList(), r[2]!!.chapters.single().verses.map { it.num })
+        val r = ChitasSections.lessonAfterTrim(text(1 to 1..9), true)
+        assertEquals((1..8).toList(), r.chapters.single().verses.map { it.num })
     }
 
-    // --- legsAfterTrim ---
-    @Test fun trimsOnlyTanyaLegWhenFlagged() {
-        val legs = listOf(text(1 to 1..3), text(2 to 1..3), text(4 to 35..40))
-        val r = ChitasSections.legsAfterTrim(legs, true)
-        assertEquals(3, r[0]!!.chapters.single().verses.size)
-        assertEquals(3, r[1]!!.chapters.single().verses.size)
-        assertEquals(listOf(35, 36, 37, 38, 39), r[2]!!.chapters.single().verses.map { it.num })
+    // --- lessonAfterTrim ---
+    @Test fun trimsTheLessonWhenFlagged() {
+        val r = ChitasSections.lessonAfterTrim(text(4 to 35..40), true)
+        assertEquals(listOf(35, 36, 37, 38, 39), r.chapters.single().verses.map { it.num })
     }
 
     @Test fun noTrimWhenNotFlagged() {
-        val legs = listOf(text(1 to 1..3), text(2 to 1..3), text(4 to 35..40))
-        assertEquals(legs, ChitasSections.legsAfterTrim(legs, false))
+        val t = text(4 to 35..40)
+        assertEquals(t, ChitasSections.lessonAfterTrim(t, false))
     }
 
-    @Test fun singleVerseLegNeverTrimmed() {
-        val legs = listOf(null, null, text(4 to 35..35))
-        assertEquals(legs, ChitasSections.legsAfterTrim(legs, true))
-    }
-
-    @Test fun nullLegsLeftAlone() {
-        val legs = listOf<SefariaText?>(null, null, null)
-        assertEquals(legs, ChitasSections.legsAfterTrim(legs, true))
+    @Test fun singleVerseLessonNeverTrimmed() {
+        val t = text(4 to 35..35)
+        assertEquals(t, ChitasSections.lessonAfterTrim(t, true))
     }
 }
