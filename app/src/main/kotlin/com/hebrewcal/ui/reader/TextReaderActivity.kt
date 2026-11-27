@@ -566,14 +566,17 @@ private fun ReaderBody(
     }
     val aliyahFold = !tikkun && aliyahSectionIndices.any { it >= 0 }
     val foldable = prayerFold || aliyahFold
-    var folded by remember(text, mode, sections.size, openAliyah) {
+    var folded by remember(text, mode, sections.size) {
+        // A section with no heading has no fold affordance, so it must never start folded.
+        mutableStateOf(if (prayerFold) sections.indices.filter { sections[it].title.isNotBlank() }.toSet() else emptySet())
+    }
+    // Aliyah folds are kept by aliyah number, not section index, and re-initialise only per
+    // content: pull-extension changes the window and shifts indices but must not refold.
+    var foldedAliyot by remember(contentId, openAliyah, aliyahFold) {
         mutableStateOf(
-            when {
-                prayerFold -> // A section with no heading has no fold affordance, so it must never start folded.
-                    sections.indices.filter { sections[it].title.isNotBlank() }.toSet()
-                aliyahFold -> AliyahFolds.initialFolded(sections.size, aliyahSectionIndices, openAliyah)
-                else -> emptySet()
-            }
+            if (aliyahFold) AliyahFolds.initialFolded(sections.size, aliyahSectionIndices, openAliyah)
+                .mapNotNull { sections[it].aliyah }.toSet()
+            else emptySet()
         )
     }
     // One-time scroll to today's aliyah per content; the flag is saved with the segment's state,
@@ -582,7 +585,8 @@ private fun ReaderBody(
     LaunchedEffect(contentId, aliyahFold) {
         if (scrolledToAliyah || !aliyahFold) return@LaunchedEffect
         AliyahFolds.scrollTarget(aliyahSectionIndices, openAliyah)?.let {
-            listState.scrollToItem(it)
+            // The leading EdgeLoading item, when shown, precedes the sections.
+            listState.scrollToItem(it + if (extendingUp) 1 else 0)
             scrolledToAliyah = true
         }
     }
@@ -629,11 +633,16 @@ private fun ReaderBody(
                         )
                     }
                     val rowFoldable = prayerFold || (aliyahFold && section.aliyah != null)
-                    val isFolded = rowFoldable && index in folded
+                    val isFolded = rowFoldable &&
+                        if (section.aliyah != null) section.aliyah in foldedAliyot else index in folded
                     if (section.title.isBlank()) Spacer(Modifier.height(12.dp))
                     else if (rowFoldable) Row(
                         Modifier.fillMaxWidth()
-                            .clickable { folded = if (isFolded) folded - index else folded + index }
+                            .clickable {
+                                val a = section.aliyah
+                                if (a != null) foldedAliyot = if (isFolded) foldedAliyot - a else foldedAliyot + a
+                                else folded = if (isFolded) folded - index else folded + index
+                            }
                             .padding(top = 12.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

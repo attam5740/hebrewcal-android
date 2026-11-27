@@ -25,4 +25,15 @@ class AliyahFoldsTest {
     @Test fun scrollTargetIsTodaysAliyah() {
         assertEquals(3, AliyahFolds.scrollTarget(aliyot, 2))
     }
+
+    @Test fun aliyahOutsideWindowIsIgnored() {
+        val partial = listOf(-1, 1, 2, -1)
+        assertEquals(setOf(2), AliyahFolds.initialFolded(4, partial, 1))
+        assertNull(AliyahFolds.scrollTarget(partial, 0))
+    }
+
+    @Test fun unknownOpenAliyahFoldsEveryAliyah() {
+        assertEquals(aliyot.toSet(), AliyahFolds.initialFolded(9, aliyot, 9))
+        assertNull(AliyahFolds.scrollTarget(aliyot, 9))
+    }
 }
