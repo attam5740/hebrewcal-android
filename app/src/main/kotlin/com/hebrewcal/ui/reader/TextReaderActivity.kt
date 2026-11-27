@@ -225,6 +225,7 @@ class TextReaderActivity : ComponentActivity() {
                                 text = state.text!!, textMode = textMode, nikkud = nikkud, teamim = teamim,
                                 sizeSp = textSize, mode = state.mode, bookNameEn = state.bookNameEn,
                                 aliyot = if (byAliyot) state.aliyot else emptyList(),
+                                openAliyah = state.openAliyah, contentId = state.contentId,
                                 elulText = state.elulText,
                                 tikkunLines = state.tikkunLines,
                                 extendingUp = state.extendingUp,
@@ -477,6 +478,8 @@ private fun ReaderBody(
     mode: String = "tehillim",
     bookNameEn: String? = null,
     aliyot: List<String> = emptyList(),
+    openAliyah: Int? = null,
+    contentId: Long = 0,
     elulText: SefariaText? = null,
     tikkunLines: List<TikkunLayout.Line>? = null,
     extendingUp: Boolean = false,
@@ -539,7 +542,8 @@ private fun ReaderBody(
                 ReaderSection(
                     AliyotPartitioner.aliyahName(sec.index, aliyot.size, hebrew),
                     sec.verses,
-                    markChapters = true
+                    markChapters = true,
+                    aliyah = sec.index
                 )
             }
             val trailingSections: List<ReaderSection> =
@@ -554,10 +558,33 @@ private fun ReaderBody(
 
     // A prayer with several sections opens with every section folded; tapping a heading
     // unfolds it, so the reader can jump between parts of the service.
-    val foldable = mode == "tefillah" && sections.size > 1
-    var folded by remember(text, mode, sections.size) {
-        // A section with no heading has no fold affordance, so it must never start folded.
-        mutableStateOf(if (foldable) sections.indices.filter { sections[it].title.isNotBlank() }.toSet() else emptySet())
+    val prayerFold = mode == "tefillah" && sections.size > 1
+    // Aliyah headings fold too (never in tikkun, which has its own layout): today's aliyah
+    // opens, the rest start folded, and the extension chapters around them stay open.
+    val aliyahSectionIndices = remember(sections, aliyot) {
+        List(aliyot.size) { a -> sections.indexOfFirst { it.aliyah == a } }
+    }
+    val aliyahFold = !tikkun && aliyahSectionIndices.any { it >= 0 }
+    val foldable = prayerFold || aliyahFold
+    var folded by remember(text, mode, sections.size, openAliyah) {
+        mutableStateOf(
+            when {
+                prayerFold -> // A section with no heading has no fold affordance, so it must never start folded.
+                    sections.indices.filter { sections[it].title.isNotBlank() }.toSet()
+                aliyahFold -> AliyahFolds.initialFolded(sections.size, aliyahSectionIndices, openAliyah)
+                else -> emptySet()
+            }
+        )
+    }
+    // One-time scroll to today's aliyah per content; the flag is saved with the segment's state,
+    // so returning to the segment keeps its restored position.
+    var scrolledToAliyah by rememberSaveable(contentId) { mutableStateOf(false) }
+    LaunchedEffect(contentId, aliyahFold) {
+        if (scrolledToAliyah || !aliyahFold) return@LaunchedEffect
+        AliyahFolds.scrollTarget(aliyahSectionIndices, openAliyah)?.let {
+            listState.scrollToItem(it)
+            scrolledToAliyah = true
+        }
     }
 
     // Authentic scroll layout: tikkun mode on a Torah reading with layout data.
@@ -601,9 +628,10 @@ private fun ReaderBody(
                             textAlign = TextAlign.Start
                         )
                     }
-                    val isFolded = foldable && index in folded
+                    val rowFoldable = prayerFold || (aliyahFold && section.aliyah != null)
+                    val isFolded = rowFoldable && index in folded
                     if (section.title.isBlank()) Spacer(Modifier.height(12.dp))
-                    else if (foldable) Row(
+                    else if (rowFoldable) Row(
                         Modifier.fillMaxWidth()
                             .clickable { folded = if (isFolded) folded - index else folded + index }
                             .padding(top = 12.dp, bottom = 12.dp),
@@ -873,7 +901,9 @@ private data class ReaderSection(
     val title: String,
     val verses: List<AliyotPartitioner.TaggedVerse>,
     val markChapters: Boolean,
-    val extra: Boolean = false
+    val extra: Boolean = false,
+    /** Aliyah number (0 = Rishon) when this section is an aliyah, else null. */
+    val aliyah: Int? = null
 )
 
 @Composable
