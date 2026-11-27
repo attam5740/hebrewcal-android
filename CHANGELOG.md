@@ -16,11 +16,12 @@ which is what F-Droid shows.
 - **Reader segments**: each pick scrolls as its own segment, with display options (nikkud,
   te'amim, language) kept per segment. Parsha aliyot fold up, with today's aliyah open.
 - **Notification learning items** show a glyph and the reference, and wrap onto two rows when
-  they do not fit on one. The widget shows a row of glyphs when it is small.
+  they do not fit on one, and go glyph-only when the collapsed row is tight. The widget shows a
+  row of glyphs when it is small.
 
 ### Changed
 - **Chitas is now part of the picks**: Tehilim, Parsha and Tanya replace the separate Chitas
-  button and its three-part toggle.
+  button and its three-part toggle. Existing Chitas users are moved to Tehilim + Parsha + Tanya.
 
 ## 1.25 (version code 32)
 

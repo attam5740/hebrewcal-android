@@ -40,19 +40,18 @@ See the [changelog](CHANGELOG.md) for what is new.
   fast start/end times, and zmanim, with links straight into the reader for that day's parsha,
   haftarah, and daily Tehillim; Settings is reached from its gear (⚙) icon
 - **Auto-updating** — refreshes at midnight, on each zman transition, and on date/timezone change
-- **Torah & Tehillim reader** — daily Tehillim (day-of-month cycle) and weekly parsha buttons on
-  the widget, notification, and calendar screen open a translucent Sefaria-backed reader: RTL
-  flowing text, pinch-to-zoom, nikkud/te'amim toggles, Hebrew/English, aliyah partitioning, a
-  navigation dial (with its own layouts for the Prophets and Tanya) to jump to any chapter or parsha, original petucha/setuma spacing, and the
-  customary Elul Tehillim supplement. A Tehillim/Torah switch flips between them without leaving
-  the reader, continuous scrolling loads the next (or previous) chapter automatically, and the
-  haftarah of the week is available alongside the parsha
-- **Learning picks** — choose any of Tehilim, Parsha, Haftarah, Tanya and Daf Yomi (toggled in
-  the reader's ⚙ row). The widget, notification (glyph plus reference, wrapping to two rows),
-  day sheet and offline downloads follow your picks; the reader shows each as its own segment
-  with per-segment display options and foldable aliyot, today's open. This replaces the old
-  Chitas button (Tehilim + Parsha + Tanya). Tanya text from Kehot Publication Society
-  (CC BY-NC 4.0) via Sefaria
+- **Segmented reader** — the picks you follow open one translucent Sefaria-backed reader, each
+  pick a segment you toggle on or off from the ⚙ row: RTL flowing text, pinch-to-zoom,
+  nikkud/te'amim, Hebrew/English (per segment), foldable aliyot with today's open, a navigation
+  dial (with its own layouts for the Prophets, Tanya and the Talmud) to jump anywhere, original
+  petucha/setuma spacing, the customary Elul Tehillim supplement, and continuous scrolling that
+  loads the next (or previous) chapter automatically
+- **Learning picks** — choose any of Tehilim, Parsha, Haftarah, Tanya and Daf Yomi. The widget,
+  notification, day sheet and offline downloads follow your picks. Notification items show a glyph
+  and reference, wrapping to two rows, and go glyph-only when the collapsed row is tight; a small
+  widget shows a row of glyphs. This replaces the old Chitas button; existing Chitas users are
+  moved to Tehilim + Parsha + Tanya
+- **Tanya** text from Kehot Publication Society (CC BY-NC 4.0) via Sefaria
 - **Daf Yomi** — today's daf with a tractate/daf navigator. Talmud text: William Davidson
   Edition (Koren), CC BY-NC, via Sefaria
 - **Tikkun mode** — unvocalized STaM sofer script rendered in the authentic 42-line
