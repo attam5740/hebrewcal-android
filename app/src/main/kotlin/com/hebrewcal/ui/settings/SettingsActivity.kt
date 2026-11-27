@@ -7,9 +7,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.*
+import android.content.Context
+import android.content.Intent
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.hebrewcal.data.HebrewDay
 import com.hebrewcal.ui.theme.HebrewCalendarTheme
 
 class SettingsActivity : ComponentActivity() {
@@ -33,11 +36,20 @@ class SettingsActivity : ComponentActivity() {
         setContent {
             HebrewCalendarTheme {
                 val navController = rememberNavController()
+                // Opened from the day sheet with a Hebrew date: land on a new, pre-filled editor.
+                val initialHebrew = remember { hebrewFromIntent(intent) }
+                LaunchedEffect(Unit) {
+                    if (initialHebrew != null) {
+                        navController.navigate("personal_dates")
+                        navController.navigate("personal_edit/new")
+                    }
+                }
                 NavHost(navController = navController, startDestination = "settings") {
                     composable("settings") {
                         MainSettingsScreen(
                             viewModel   = viewModel,
                             onNavigateToZmanimSelection = { navController.navigate("zmanim_selection") },
+                            onNavigateToPersonalDates = { navController.navigate("personal_dates") },
                             onRequestLocationPermission = {
                                 locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                             },
@@ -48,6 +60,23 @@ class SettingsActivity : ComponentActivity() {
                             }
                         )
                     }
+                    composable("personal_dates") {
+                        PersonalDatesScreen(
+                            viewModel = viewModel,
+                            onAdd     = { navController.navigate("personal_edit/new") },
+                            onEdit    = { navController.navigate("personal_edit/$it") },
+                            onBack    = { navController.popBackStack() }
+                        )
+                    }
+                    composable("personal_edit/{id}") { entry ->
+                        val id = entry.arguments?.getString("id")?.takeIf { it != "new" }
+                        PersonalDateEditor(
+                            viewModel     = viewModel,
+                            entryId       = id,
+                            initialHebrew = if (id == null) initialHebrew else null,
+                            onDone        = { navController.popBackStack() }
+                        )
+                    }
                     composable("zmanim_selection") {
                         ZmanimSelectionScreen(
                             viewModel = viewModel,
@@ -56,6 +85,22 @@ class SettingsActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    companion object {
+        private const val EXTRA_YEAR = "personal_hebrew_year"
+        private const val EXTRA_MONTH = "personal_hebrew_month"
+        private const val EXTRA_DAY = "personal_hebrew_day"
+
+        /** An intent opening the new-personal-date editor pre-filled with [day] (KosherJava month numbering). */
+        fun newPersonalDateIntent(context: Context, day: HebrewDay): Intent =
+            Intent(context, SettingsActivity::class.java)
+                .putExtra(EXTRA_YEAR, day.year).putExtra(EXTRA_MONTH, day.month).putExtra(EXTRA_DAY, day.day)
+
+        private fun hebrewFromIntent(intent: Intent?): HebrewDay? {
+            if (intent == null || !intent.hasExtra(EXTRA_YEAR)) return null
+            return HebrewDay(intent.getIntExtra(EXTRA_YEAR, 0), intent.getIntExtra(EXTRA_MONTH, 0), intent.getIntExtra(EXTRA_DAY, 0))
         }
     }
 }

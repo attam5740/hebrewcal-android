@@ -29,6 +29,7 @@ import com.hebrewcal.data.*
 fun MainSettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateToZmanimSelection: () -> Unit,
+    onNavigateToPersonalDates: () -> Unit,
     onRequestLocationPermission: () -> Unit,
     onSaveSettings: () -> Unit,
     onRestoreSettings: () -> Unit
@@ -270,6 +271,25 @@ fun MainSettingsScreen(
                             Text("${pick.labelHe} · ${pick.labelEn}", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
+                }
+            }
+
+            // Personal dates: yahrzeits, birthdays and anniversaries.
+            OutlinedCard(modifier = Modifier.fillMaxWidth(), onClick = onNavigateToPersonalDates) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("תאריכים אישיים · Personal dates",
+                            style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        val n = prefs.personalDates.size
+                        Text(if (n == 0) "None yet" else "$n saved",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
                 }
             }
 

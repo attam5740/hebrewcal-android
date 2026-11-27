@@ -207,6 +207,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun savePersonalDate(d: PersonalDate) = viewModelScope.launch {
+        prefsRepo.savePersonalDate(d)
+        notifyServiceRefresh()
+    }
+
+    fun deletePersonalDate(id: String) = viewModelScope.launch {
+        prefsRepo.deletePersonalDate(id)
+        notifyServiceRefresh()
+    }
+
     private fun notifyServiceRefresh() {
         CalendarNotificationService.refresh(getApplication())
     }
