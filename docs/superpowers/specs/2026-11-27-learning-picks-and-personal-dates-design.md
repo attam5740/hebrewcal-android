@@ -64,6 +64,7 @@ These are three independent pieces, built in this order: **(1) learning picks + 
 
 - A (picked, confirmed by the user after review). The midnight/date-change refresh that already redraws the notification also posts any personal-date reminder whose lead time lands today, on its own notification channel ("Personal dates", default importance; the user can silence it in Android settings). Reminders arrive around midnight.
 - B (rejected). Exact alarm per reminder at a chosen hour. Review found the app already declares `SCHEDULE_EXACT_ALARM`/`USE_EXACT_ALARM` and uses `setExactAndAllowWhileIdle` for zmanim, so cost was not the obstacle; the user still chose midnight.
+- The reminder's visibility runs from the lead-time day to the occasion (see Part 2), not just one alert.
 - Lead time counts **civil days before the Gregorian day whose daytime carries the occasion's Hebrew date**; posted by the first refresh on or after civil midnight of that day; each entry's reminder is posted at most once per occurrence (dedupe across repeated refreshes).
 
 ## Part 1 — Learning picks and Daf Yomi
@@ -147,7 +148,7 @@ All drawn in the existing line style, ~24dp, tinted (white in the reader toggle,
 - **Calendar month grid and month widget:** a small mark on days with a personal date (distinct from holiday marks; builder chooses colour within the existing palette).
 - **Day sheet:** a "Personal dates" section listing that day's entries.
 - **Persistent notification:** on the day, a line ("Yahrzeit: Avraham ben Yitzchak · 12th" / "Sarah's Hebrew birthday" / "Bar mitzvah: …"). A yahrzeit also shows **from the evening before at nightfall** ("Yahrzeit begins tonight — light a candle"), using the existing nightfall-advanced date.
-- **Advance reminder:** a separate notification on the "Personal dates" channel, posted by the daily refresh on the day that is `lead time` before the occasion's Hebrew date; tapping opens the day sheet for that date.
+- **Advance reminder (user-decided 2026-11-27):** from the day the lead time arrives **until the occasion's date**, the reminder stays visible as a line in the **persistent notification** and on the **date widget** ("Yahrzeit of Avraham ben Yitzchak in 5 days — ט״ו אדר"), each with a **silence button** (🔕). Silencing hides that reminder for **this occurrence only** (it returns next year); it does not hide the on-the-day line itself. Silenced state is stored per entry and occurrence year, and survives restarts and backup/restore. When the lead time first arrives, the midnight refresh also posts one alert on the "Personal dates" channel so the reminder is noticed; that alert carries the same silence action. Tapping a reminder opens the day sheet for that date. Several reminders at once are listed in date order (expanded notification) or collapsed to a count ("3 upcoming dates") where space is tight.
 
 ### Management UI
 
@@ -176,3 +177,4 @@ All drawn in the existing line style, ~24dp, tinted (white in the reader toggle,
 5. Reminders arrive at the midnight refresh, on their own silenceable channel.
 6. Picking a place from the navigator replaces that segment's content; the "‹ Chitas" back button goes away.
 7. Mark yahrzeit from the first anniversary only (no first-year burial-date rule).
+8. Silencing a reminder hides the advance reminder for this occurrence only; the on-the-day line still shows, and the reminder returns next year. A one-time alert is also posted when the reminder period starts.
