@@ -33,7 +33,7 @@ Hebrew Calendar displays the current Hebrew date as a persistent lockscreen noti
 • 12-hour or 24-hour time format
 
 <b>Torah &amp; Tehillim Reader</b>
-• Daily Tehillim (day-of-month cycle) and weekly parsha buttons on the widget and notification
+• Learning picks — Tehilim, Parsha, Haftarah, Tanya and Daf Yomi — shown on the widget, notification and day sheet, and downloaded ahead for offline
 • Translucent reader overlay with right-to-left flowing text and pinch-to-zoom
 • Nikkud and te'amim toggles; Hebrew or English text (Sefaria editions)
 • Tikkun mode: unvocalized STaM sofer script with authentic Torah-scroll line layout (tikkun.io)
@@ -44,7 +44,8 @@ Hebrew Calendar displays the current Hebrew date as a persistent lockscreen noti
 • Continuous scrolling — reach the end of a chapter and the next (or previous) loads automatically
 • Haftarah of the week alongside the parsha
 • Navigation dial to jump to any chapter or parsha, with layouts for the Prophets (haftarah) and Tanya
-• Daily Chitas (חת"ת) — the Chabad study cycle's Chumash aliyah, Tehillim and Tanya for the day, in one reader, chosen with a three-part toggle (optional, off by default)
+• Daf Yomi — today's daf with a tractate and daf navigator; each pick reads as its own segment with its own display options, and aliyot fold up with today's open
+• Talmud text: William Davidson Edition (Koren), CC BY-NC, via Sefaria
 • Offline downloads of upcoming readings on Wi‑Fi (mobile data optional)
 
 <b>Siddur at prayer times</b>

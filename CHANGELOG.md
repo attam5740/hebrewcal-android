@@ -4,6 +4,24 @@ All notable changes to Hebrew Calendar are listed here, newest first.
 Version codes match `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`,
 which is what F-Droid shows.
 
+## Unreleased
+
+### Added
+- **Five learning picks**: Tehilim, Parsha, Haftarah, Tanya and Daf Yomi. Choose which ones you
+  follow in the reader's settings row (⚙), and the widget, notification, day sheet and offline
+  downloads all follow your choice.
+- **Daf Yomi**: today's daf in a reader of its own, with the text from Sefaria and a navigator
+  for tractate and daf. Talmud text: William Davidson Edition (Koren), CC BY-NC, via Sefaria.
+- **Haftarah glyph** beside the other learning glyphs, opening the week's haftarah directly.
+- **Reader segments**: each pick scrolls as its own segment, with display options (nikkud,
+  te'amim, language) kept per segment. Parsha aliyot fold up, with today's aliyah open.
+- **Notification learning items** show a glyph and the reference, and wrap onto two rows when
+  they do not fit on one. The widget shows a row of glyphs when it is small.
+
+### Changed
+- **Chitas is now part of the picks**: Tehilim, Parsha and Tanya replace the separate Chitas
+  button and its three-part toggle.
+
 ## 1.25 (version code 32)
 
 ### Added

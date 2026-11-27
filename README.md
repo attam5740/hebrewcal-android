@@ -47,11 +47,14 @@ See the [changelog](CHANGELOG.md) for what is new.
   customary Elul Tehillim supplement. A Tehillim/Torah switch flips between them without leaving
   the reader, continuous scrolling loads the next (or previous) chapter automatically, and the
   haftarah of the week is available alongside the parsha
-- **Daily Chitas** (חת״ת) — an optional button on the widget and notification opens the Chabad
-  daily study cycle's Chumash aliyah, Tehillim and Tanya in one reader, picked with a
-  three-part toggle (Chumash · Tehillim · Tanya) and each scrolling on its own. Off by default, and offered whichever custom you follow. The portions follow the
-  Hebrew day, so they move on at nightfall. Tanya text from Kehot Publication Society
+- **Learning picks** — choose any of Tehilim, Parsha, Haftarah, Tanya and Daf Yomi (toggled in
+  the reader's ⚙ row). The widget, notification (glyph plus reference, wrapping to two rows),
+  day sheet and offline downloads follow your picks; the reader shows each as its own segment
+  with per-segment display options and foldable aliyot, today's open. This replaces the old
+  Chitas button (Tehilim + Parsha + Tanya). Tanya text from Kehot Publication Society
   (CC BY-NC 4.0) via Sefaria
+- **Daf Yomi** — today's daf with a tractate/daf navigator. Talmud text: William Davidson
+  Edition (Koren), CC BY-NC, via Sefaria
 - **Tikkun mode** — unvocalized STaM sofer script rendered in the authentic 42-line
   Torah-scroll column layout (line-break data from the tikkun.io project)
 - **Offline downloads** — upcoming Tehillim and parsha readings are fetched ahead of time on
@@ -75,6 +78,10 @@ app/
 │   ├── LunarCalculator.kt            # Moon phase and Birkat HaLevana window
 │   ├── MizrachCalculator.kt          # Bearing and distance to Jerusalem
 │   ├── SefariaRepository.kt          # Sefaria text + calendars API with disk cache
+│   ├── LearningPick.kt               # The five learning picks and their selection
+│   ├── DafSequence.kt                # Daf Yomi cycle and Talmud navigation
+│   ├── SegmentPortions.kt            # Per-pick portions for reader segments
+│   ├── LearningItemsFit.kt           # Fitting learning items into notification rows
 │   ├── ReaderWindow.kt               # Chapter-by-chapter reader extension logic
 │   └── PrefetchPlanner.kt            # Which texts to download ahead
 ├── service/
@@ -97,7 +104,12 @@ app/
 │   │   └── MizrachCompassDialog.kt           # Jerusalem compass
 │   ├── reader/
 │   │   ├── TextReaderActivity.kt             # Translucent Torah/Tehillim reader
-│   │   └── ReaderViewModel.kt                # Loading, chapter window, mode memory
+│   │   ├── ReaderViewModel.kt                # Loading, chapter window, mode memory
+│   │   ├── LearningToggle.kt                 # Pick toggles in the reader's ⚙ row
+│   │   ├── LearningGlyphs.kt                 # Glyphs for the learning picks
+│   │   ├── SegmentState.kt                   # Per-segment reader state
+│   │   ├── AliyahFolds.kt                    # Foldable aliyot, today's open
+│   │   └── DisplayOptions.kt                 # Per-segment display options
 │   ├── settings/
 │   │   ├── SettingsActivity.kt               # Settings, opened from the calendar's gear icon
 │   │   ├── SettingsViewModel.kt              # State + business logic for settings
