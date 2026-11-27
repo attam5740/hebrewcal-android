@@ -211,7 +211,8 @@ class TextReaderActivity : ComponentActivity() {
                             onSelect = { vm.openSegment(it) }
                         )
                     }
-                    segmentScrolls.SaveableStateProvider(SegmentState.pickForMode(state.mode)?.name ?: state.mode) {
+                    // Keyed by segment and content: a fresh load (new day, navigator) opens at its top.
+                    segmentScrolls.SaveableStateProvider(SegmentState.scrollKey(state.mode, state.contentId)) {
                         when {
                             state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Color.White) }
                             state.unavailable -> Box(Modifier.fillMaxSize(), Alignment.Center) {

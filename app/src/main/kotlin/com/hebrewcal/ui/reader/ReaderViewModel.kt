@@ -75,11 +75,23 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         /** Portion segment opened on today's portion: today's aliyah (0 = Rishon .. 6 = Shevi'i); else null. */
         val openAliyah: Int? = null,
         /** The ref the reader is showing (the navigator opens near it); empty for prayers. */
-        val ref: String = ""
+        val ref: String = "",
+        /**
+         * Which load this content came from: new for every fresh load, kept when a segment is
+         * restored or grows. The UI keys each segment's saved scroll position by it, so a fresh
+         * load never opens at the place an earlier content of that segment was left.
+         */
+        val contentId: Long = 0
     )
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
+    private val contentIds = ContentIds()
+    /** The [UiState.contentId] of the load in progress or shown; [freshLoad] starts a new one. */
+    private var contentId = 0L
+    private fun freshLoad() { contentId = contentIds.next() }
+    /** Shows a state of the current load (its loading, failure or result). */
+    private fun show(s: UiState) { _state.value = s.copy(contentId = contentId) }
 
     val textSize = prefsRepo.preferences.map { it.readerTextSizeSp }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 18f)
@@ -107,9 +119,8 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     private var currentPick: LearningPick? = null
     /** What a segment showed when the reader left it, restored on return. */
     private data class Saved(val state: UiState, val window: ReaderWindow?, val loadedKey: String?)
-    private val saved = HashMap<LearningPick, Saved>()
-    /** The nightfall-advanced day [saved] and the day caches belong to. */
-    private var segmentsDate: LocalDate? = null
+    /** Saved segments, and the nightfall-advanced day they and the day caches belong to. */
+    private val saved = SegmentStore<Saved>()
     /** The day the intent asked for (the day sheet's browsed day, a notification's); else today, recomputed. */
     private var pinnedDate: LocalDate? = null
     private var weeklyCache: ParshaRef? = null
@@ -126,6 +137,9 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             prefsRepo.preferences.collect { p ->
                 latestPrefs = p
+                // A plain intent's day, now that the location (for nightfall) is known; so the first
+                // switch to another segment keeps the intent's content rather than seeing a new day.
+                if (started) saved.dayIfUnknown(pinnedDate ?: advancedToday())
                 onPicks(p.orderedPicks())
             }
         }
@@ -158,7 +172,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         hebrewTitles = hebrew
         pinnedDate = advancedDate.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         if (mode == "learning" || mode == "chitas") {
-            _state.value = UiState(loading = true, title = title)
+            freshLoad(); show(UiState(loading = true, title = title))
             viewModelScope.launch {
                 val prefs = runCatching { prefsRepo.preferences.first() }.getOrNull()
                 latestPrefs = prefs ?: latestPrefs
@@ -170,8 +184,9 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         }
         currentPick = SegmentState.pickForMode(mode)
         _segments.value = _segments.value.showing(currentPick)
-        // So the first switch to another segment keeps this content for its segment.
-        segmentsDate = pinnedDate ?: advancedToday()
+        // So the first switch to another segment keeps this content for its segment. Without a
+        // pinned day this waits for the preferences (see init): before them nightfall is unknown.
+        if (pinnedDate != null || latestPrefs != null) saved.dayIfUnknown(pinnedDate ?: advancedToday())
         load(mode, ref, title, diaspora, elulRef, presetAliyot)
     }
 
@@ -181,32 +196,31 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun openSegment(pick: LearningPick) {
         val date = pinnedDate ?: advancedToday()
-        val newDay = date != segmentsDate
-        if (newDay) {
-            // A new day (nightfall passed): every segment starts again on the new day's portion.
-            saved.clear(); segmentsDate = date
-            weeklyCache = null; dailyCache = null; tomorrowCache = null
-        }
+        // A new day (nightfall passed): every segment starts again on the new day's portion.
+        val newDay = saved.onDay(date)
+        if (newDay) { weeklyCache = null; dailyCache = null; tomorrowCache = null }
         val cur = currentPick
         val s = _state.value
         // Already showing (or loading) it; a failed segment retries.
         if (cur == pick && s.error == null) return
         // The segment being left is kept, unless it belongs to the day just ended.
-        if (!newDay && cur != null && cur != pick && !s.loading && s.error == null) saved[cur] = Saved(s, window, loadedKey)
+        if (!newDay && cur != null && cur != pick && !s.loading && s.error == null) saved.save(cur, Saved(s, window, loadedKey))
         currentPick = pick
         _segments.value = _segments.value.showing(pick)
         resolveJob?.cancel(); loadJob?.cancel(); extendJob?.cancel()
         generation++
         haftarahChoices.value = emptyList()
-        saved[pick]?.let { back ->
+        saved.restore(pick)?.let { back ->
             window = back.window; loadedKey = back.loadedKey
+            // The same content, so the UI finds its saved scroll position under the same key.
+            contentId = back.state.contentId
             _state.value = back.state.copy(extendingUp = false, extendingDown = false, prependedSections = 0)
             return
         }
         window = null; loadedKey = null
         val label = if (hebrewTitles) pick.labelHe else pick.labelEn
         val mode = SegmentState.modeFor(pick)
-        _state.value = UiState(loading = true, title = label, mode = mode)
+        freshLoad(); show(UiState(loading = true, title = label, mode = mode))
         resolveJob = viewModelScope.launch {
             val needsWeekly = pick == LearningPick.PORTION || pick == LearningPick.HAFTARAH
             val needsDaily = pick == LearningPick.TANYA || pick == LearningPick.DAF
@@ -215,7 +229,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             val daily = if (!needsDaily) null else (dailyCache
                 ?: repo.dayFor(date, diasporaPref).getOrNull()?.also { dailyCache = it })
             if ((needsWeekly && weekly == null) || (needsDaily && daily == null)) {
-                _state.value = UiState(loading = false, error = OFFLINE, title = label, mode = mode)
+                show(UiState(loading = false, error = OFFLINE, title = label, mode = mode))
                 markResult(pick, ok = false)
                 return@launch
             }
@@ -230,7 +244,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             )
             when (portion) {
                 SegmentPortion.Unavailable -> {
-                    _state.value = UiState(loading = false, title = label, mode = mode, unavailable = true)
+                    show(UiState(loading = false, title = label, mode = mode, unavailable = true))
                     markResult(pick, ok = true)
                 }
                 is SegmentPortion.Daf -> loadDaf(portion.indices, portion.title)
@@ -287,7 +301,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         extendJob?.cancel()
         generation++
         window = null
-        _state.value = UiState(loading = true, title = title, mode = mode)
+        freshLoad(); show(UiState(loading = true, title = title, mode = mode))
         val pick = currentPick
         // A newer load supersedes one still in flight, so a slow earlier fetch cannot land last.
         loadJob?.cancel()
@@ -298,7 +312,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             if (mode == "parsha" && ref.isBlank()) {
                 val p = repo.currentParsha(diaspora).getOrNull()
                 if (p == null) {
-                    _state.value = UiState(loading = false, error = OFFLINE, title = title, mode = mode)
+                    show(UiState(loading = false, error = OFFLINE, title = title, mode = mode))
                     markResult(pick, ok = false); return@launch
                 }
                 resolvedRef = p.sefariaRef; aliyot = p.aliyot
@@ -323,12 +337,12 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                     val elulText = if (mode == "tehillim" && elulRef.isNotBlank()) repo.fetchText(elulRef).getOrNull() else null
                     val tikkunLines = if (mode == "parsha") TikkunLayout.parseTorahRef(resolvedRef)?.let { tikkunRepo.linesFor(it) } else null
                     val finalTitle = resolvedTitle.ifBlank { text.heRef }
-                    _state.value = UiState(false, null, finalTitle, text, mode, bookNameEn, aliyot, elulText, tikkunLines,
-                        openAliyah = openAliyah, ref = resolvedRef)
+                    show(UiState(false, null, finalTitle, text, mode, bookNameEn, aliyot, elulText, tikkunLines,
+                        openAliyah = openAliyah, ref = resolvedRef))
                     markResult(pick, ok = true)
                 },
                 onFailure = {
-                    _state.value = UiState(false, OFFLINE, resolvedTitle, null, mode, bookNameEn, aliyot)
+                    show(UiState(false, OFFLINE, resolvedTitle, null, mode, bookNameEn, aliyot))
                     markResult(pick, ok = false)
                 }
             )
@@ -351,7 +365,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         extendJob?.cancel()
         generation++
         window = null
-        _state.value = UiState(loading = true, title = title, mode = "daf")
+        freshLoad(); show(UiState(loading = true, title = title, mode = "daf"))
         val pick = currentPick
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -361,11 +375,11 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 chapters += ch
             }
             if (chapters.isEmpty()) {
-                _state.value = UiState(loading = false, error = OFFLINE, title = title, mode = "daf")
+                show(UiState(loading = false, error = OFFLINE, title = title, mode = "daf"))
                 markResult(pick, ok = false); return@launch
             }
             window = ReaderWindow(DafSequence.BOOK, chapters, chapters.first().number, chapters.last().number, false, false)
-            _state.value = UiState(false, null, title, SefariaText(title, chapters), "daf", ref = DafSequence.ref(chapters.first().number))
+            show(UiState(false, null, title, SefariaText(title, chapters), "daf", ref = DafSequence.ref(chapters.first().number)))
             markResult(pick, ok = true)
         }
     }

@@ -71,6 +71,12 @@ class SegmentState(
             else -> null
         }
 
+        /**
+         * The key a segment's scroll position is saved under: its segment (or, for prayers, the
+         * mode) and the content's identity, so a fresh load never inherits an old position.
+         */
+        fun scrollKey(mode: String, contentId: Long): String = "${pickForMode(mode)?.name ?: mode}#$contentId"
+
         /** The reader mode a segment's text opens in. */
         fun modeFor(pick: LearningPick): String = when (pick) {
             LearningPick.TEHILIM -> "tehillim"
