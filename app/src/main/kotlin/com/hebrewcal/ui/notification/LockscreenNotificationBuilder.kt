@@ -281,12 +281,15 @@ object LockscreenNotificationBuilder {
             else omerText ?: ""
 
         // --- Collapsed view ---
-        // The personal summary only takes the holiday/omer slot when it is free, so it never pushes the
-        // learning pills (or the holiday) out of the collapsed height; otherwise it is in the expanded view only.
-        val collapsedPersonal = PersonalLines.collapsedLine(primaryHolidayText, personal, isHeb)
+        // Personal dates share the one holiday/omer line (never a new row, so the learning pills stay):
+        // "<personal> · <holiday>" for today's/tonight's date, else "<holiday> · <reminders>", one line, ellipsized.
         remoteViews.setTextViewText(R.id.tv_hebrew_date, dateInfo.hebrewDateString)
-        remoteViews.setTextViewText(R.id.tv_holiday, collapsedPersonal ?: primaryHolidayText)
-        if (collapsedPersonal != null) remoteViews.setInt(R.id.tv_holiday, "setTextColor", PERSONAL_COLOR)
+        remoteViews.setTextViewText(R.id.tv_holiday, PersonalLines.collapsedLine(primaryHolidayText, personal, isHeb))
+        if (personal.isNotEmpty()) {
+            remoteViews.setInt(R.id.tv_holiday, "setMaxLines", 1)
+            // Rose when the line is personal only; a combined line keeps the holiday gold.
+            if (primaryHolidayText.isBlank()) remoteViews.setInt(R.id.tv_holiday, "setTextColor", PERSONAL_COLOR)
+        }
         if (showGregorian) {
             remoteViews.setTextViewText(R.id.tv_gregorian, dateInfo.gregorianDateString)
             remoteViews.setViewVisibility(R.id.tv_gregorian, android.view.View.VISIBLE)

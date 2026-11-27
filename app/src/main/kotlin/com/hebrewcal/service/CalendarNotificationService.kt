@@ -128,10 +128,14 @@ class CalendarNotificationService : Service() {
         ) return
         val nm = NotificationManagerCompat.from(applicationContext)
         for (item in due) {
-            try {
-                nm.notify(PersonalLines.notificationId(item.key), LockscreenNotificationBuilder.buildPersonalAlert(applicationContext, item, hebrew))
-                prefsRepo.markAlerted(item.key)
-            } catch (e: SecurityException) { Log.w(TAG, "alert not posted", e) }
+            // Post and mark as one step: a newer refresh cancels this job, and a cancel between the two
+            // would post the same alert again next time.
+            withContext(NonCancellable) {
+                try {
+                    nm.notify(PersonalLines.notificationId(item.key), LockscreenNotificationBuilder.buildPersonalAlert(applicationContext, item, hebrew))
+                    prefsRepo.markAlerted(item.key)
+                } catch (e: SecurityException) { Log.w(TAG, "alert not posted", e) }
+            }
         }
     }
 

@@ -27,12 +27,32 @@ class PersonalLinesTest {
         assertEquals(PersonalLines.Shown(two, 0), PersonalLines.list(two, PersonalLines.NOTIFICATION_MAX))
     }
 
-    @Test fun collapsedUsesTheHolidaySlotOnlyWhenFree() {
+    @Test fun collapsedSlotAloneWhenNoHoliday() {
         val items = listOf(item("a", 3))
         assertEquals(PersonalAgenda.line(items[0], false), PersonalLines.collapsedLine("", items, false))
         assertEquals(PersonalAgenda.line(items[0], false), PersonalLines.collapsedLine("  ", items, false))
-        assertNull(PersonalLines.collapsedLine("חנוכה", items, false))
-        assertNull(PersonalLines.collapsedLine("", emptyList(), false))
+        assertEquals("", PersonalLines.collapsedLine("", emptyList(), false))
+    }
+
+    @Test fun collapsedHolidayAloneWithoutItems() {
+        assertEquals("חנוכה", PersonalLines.collapsedLine("חנוכה", emptyList(), false))
+    }
+
+    @Test fun collapsedPutsTodaysYahrzeitBeforeTheHoliday() {
+        val today = item("y", 0, AgendaItem.Kind.TODAY)
+        val tonight = item("t", 1, AgendaItem.Kind.BEGINS_TONIGHT)
+        assertEquals("${PersonalAgenda.line(today, false)} · Omer 5", PersonalLines.collapsedLine("Omer 5", listOf(today), false))
+        assertEquals("${PersonalAgenda.line(tonight, true)} · שַׁבָּת", PersonalLines.collapsedLine("שַׁבָּת", listOf(tonight), true))
+        // Today's item leads even when upcoming ones are listed with it.
+        val mixed = listOf(today, item("b", 3), item("c", 4))
+        assertEquals("${PersonalAgenda.line(today, false)} · Chanukah", PersonalLines.collapsedLine("Chanukah", mixed, false))
+    }
+
+    @Test fun collapsedPutsUpcomingAfterTheHoliday() {
+        val three = (1..3).map { item("$it", it) }
+        assertEquals("Chanukah · 3 upcoming dates", PersonalLines.collapsedLine("Chanukah", three, false))
+        val one = listOf(item("a", 3))
+        assertEquals("Chanukah · ${PersonalAgenda.line(one[0], false)}", PersonalLines.collapsedLine("Chanukah", one, false))
     }
 
     @Test fun onlyUpcomingRemindersCanBeSilenced() {

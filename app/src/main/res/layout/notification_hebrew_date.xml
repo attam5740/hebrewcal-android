@@ -39,11 +39,12 @@
         android:text="April 22, 2026"
         android:layout_marginTop="1dp" />
 
-    <!-- Holiday label -->
+    <!-- Holiday label; personal dates join it on one line (the builder sets maxLines 1 then) -->
     <TextView
         android:id="@+id/tv_holiday"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:ellipsize="end"
         android:textSize="13sp"
         android:textStyle="bold"
         android:textColor="#D4AF37"

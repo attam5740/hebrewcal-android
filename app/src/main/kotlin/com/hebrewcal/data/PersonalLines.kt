@@ -21,12 +21,17 @@ object PersonalLines {
     fun moreText(n: Int, hebrew: Boolean): String = if (hebrew) "+$n נוספים" else "+$n more"
 
     /**
-     * The collapsed notification's personal line. It borrows the holiday/omer slot only when that slot is
-     * empty ([primary] blank), so it never pushes the learning items or the holiday out; otherwise the
-     * lines show in the expanded view alone.
+     * The collapsed notification's one holiday/omer slot ([primary]: Shabbat banner, holiday, Shabbat or omer)
+     * with the personal summary folded in, so it never adds a row under the learning items: the summary
+     * alone when [primary] is blank; "<personal> · <holiday>" when today's or tonight's date leads the
+     * summary; otherwise "<holiday> · <personal>"; [primary] alone when there are no items.
      */
-    fun collapsedLine(primary: String, items: List<AgendaItem>, hebrew: Boolean): String? =
-        if (primary.isBlank()) PersonalAgenda.collapsedSummary(items, hebrew) else null
+    fun collapsedLine(primary: String, items: List<AgendaItem>, hebrew: Boolean): String {
+        val summary = PersonalAgenda.collapsedSummary(items, hebrew) ?: return primary
+        if (primary.isBlank()) return summary
+        val dayOf = items.any { it.kind != AgendaItem.Kind.UPCOMING }
+        return if (dayOf) "$summary · $primary" else "$primary · $summary"
+    }
 
     /** Only an advance reminder can be silenced; the on-the-day and begins-tonight lines always show. */
     fun silenceable(item: AgendaItem): Boolean = item.kind == AgendaItem.Kind.UPCOMING
