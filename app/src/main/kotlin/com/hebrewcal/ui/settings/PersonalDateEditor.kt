@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -41,16 +42,19 @@ fun PersonalDateEditor(
     val existing = remember(entryId, prefs.personalDates.isEmpty()) { prefs.personalDates.firstOrNull { it.id == entryId } }
     // The preferences flow starts empty; wait for it before seeding the form when editing.
     if (entryId != null && existing == null) {
+        // The flow starts empty, so allow a moment to load; an id that never shows up was deleted.
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); onDone() }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    var form by remember {
+    var form by rememberSaveable(stateSaver = PersonalDateFormSaver) {
         mutableStateOf(
             existing?.toForm() ?: PersonalDateForm(useHebrew = initialHebrew != null, hebrew = initialHebrew)
         )
     }
     val id = remember { entryId ?: UUID.randomUUID().toString() }
-    val entry = form.toEntry(id)
+    var yearInvalid by rememberSaveable { mutableStateOf(false) }
+    val entry = form.toEntry(id).takeIf { !(form.useHebrew && yearInvalid) }
     var showPicker by remember { mutableStateOf(false) }
 
     CompositionLocalProvider(LocalLayoutDirection provides if (hebrew) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -103,12 +107,13 @@ fun PersonalDateEditor(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(t("תאריך עברי", "Hebrew date"), Modifier.weight(1f))
                     Switch(checked = form.useHebrew, onCheckedChange = { on ->
-                        form = form.copy(useHebrew = on, hebrew = form.hebrew ?: form.resolvedHebrew() ?: defaultHebrew())
+                        form = form.withHebrewMode(on, defaultHebrew())
+                        yearInvalid = false
                     })
                 }
 
                 if (form.useHebrew) {
-                    HebrewPickers(form.hebrew ?: defaultHebrew(), hebrew) { form = form.copy(hebrew = it) }
+                    HebrewPickers(form.hebrew ?: defaultHebrew(), hebrew, onYearInvalid = { yearInvalid = it }) { form = form.copy(hebrew = it) }
                 } else {
                     OutlinedButton(onClick = { showPicker = true }, Modifier.fillMaxWidth()) {
                         Text(form.gregorian?.toString() ?: t("בחירת תאריך לועזי", "Pick a Gregorian date"))
@@ -193,7 +198,7 @@ internal fun monthsOfYear(year: Int): List<Int> {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HebrewPickers(value: HebrewDay, hebrew: Boolean, onChange: (HebrewDay) -> Unit) {
+private fun HebrewPickers(value: HebrewDay, hebrew: Boolean, onYearInvalid: (Boolean) -> Unit, onChange: (HebrewDay) -> Unit) {
     val fmt = remember(hebrew) { HebrewDateFormatter().apply { isHebrewFormat = hebrew; isUseGershGershayim = true } }
     fun t(he: String, en: String) = if (hebrew) he else en
     val months = monthsOfYear(value.year)
@@ -215,13 +220,16 @@ private fun HebrewPickers(value: HebrewDay, hebrew: Boolean, onChange: (HebrewDa
         value = yearText,
         onValueChange = { s ->
             yearText = s.filter(Char::isDigit).take(4)
-            yearText.toIntOrNull()?.takeIf { it in 3000..9999 }?.let { y ->
+            val parsed = yearText.toIntOrNull()?.takeIf { it in 3000..9999 }
+            onYearInvalid(parsed == null)
+            parsed?.let { y ->
                 // The month list changes with leap years; Adar II falls back to Adar in a plain year.
                 val m = if (value.month == 13 && !JewishDate(y, 7, 1).isJewishLeapYear) 12 else value.month
                 onChange(value.copy(year = y, month = m))
             }
         },
-        label = { Text(t("שנה", "Year") + (yearText.toIntOrNull()?.takeIf { it in 3000..9999 }?.let { " · " + (if (hebrew) fmt.formatHebrewNumber(it) else "") } ?: "")) },
+        isError = yearText.toIntOrNull()?.let { it !in 3000..9999 } ?: true,
+        label = { Text(t("שנה", "Year") + (yearText.toIntOrNull()?.takeIf { hebrew && it in 3000..9999 }?.let { " · " + fmt.formatHebrewNumber(it) } ?: "")) },
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine = true, modifier = Modifier.fillMaxWidth()
     )

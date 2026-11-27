@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Context
 import android.content.Intent
 import androidx.navigation.compose.NavHost
@@ -38,8 +39,10 @@ class SettingsActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 // Opened from the day sheet with a Hebrew date: land on a new, pre-filled editor.
                 val initialHebrew = remember { hebrewFromIntent(intent) }
+                var handedOff by rememberSaveable { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
-                    if (initialHebrew != null) {
+                    if (initialHebrew != null && !handedOff) {
+                        handedOff = true
                         navController.navigate("personal_dates")
                         navController.navigate("personal_edit/new")
                     }

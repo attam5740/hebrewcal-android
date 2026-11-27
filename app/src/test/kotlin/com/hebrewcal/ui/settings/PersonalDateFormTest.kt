@@ -62,4 +62,21 @@ class PersonalDateFormTest {
         val f = PersonalDateForm(name = "A", occasion = Occasion.WEDDING, sex = Sex.MALE, useHebrew = true, hebrew = HebrewDay(5787, 1, 1))
         assertNull(f.toEntry("i")!!.sex)
     }
+
+    @Test
+    fun switchingToHebrewShowsTheCurrentGregorianDate() {
+        val stale = HebrewDay(5700, 1, 1)
+        val form = PersonalDateForm(name = "A", gregorian = LocalDate.of(2026, 11, 22), hebrew = stale)
+        assertEquals(HebrewDay(5787, 9, 12), form.withHebrewMode(true, stale).hebrew)
+        // No Gregorian date picked yet: fall back to the earlier Hebrew pick, then the default.
+        assertEquals(stale, PersonalDateForm(hebrew = stale).withHebrewMode(true, HebrewDay(1, 1, 1)).hebrew)
+        assertEquals(HebrewDay(1, 1, 1), PersonalDateForm().withHebrewMode(true, HebrewDay(1, 1, 1)).hebrew)
+    }
+
+    @Test
+    fun dayIsClampedToMonthLength() {
+        // Iyar always has 29 days.
+        val form = PersonalDateForm(name = "A", useHebrew = true, hebrew = HebrewDay(5787, 2, 30))
+        assertEquals(HebrewDay(5787, 2, 29), form.resolvedHebrew())
+    }
 }
