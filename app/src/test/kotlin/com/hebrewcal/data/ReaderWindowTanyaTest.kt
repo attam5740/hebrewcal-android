@@ -27,6 +27,25 @@ class ReaderWindowTanyaTest {
         assertEquals(false, w.lastPartial)
     }
 
+    @Test fun aMidChapterLessonHasPartialEdges() {
+        // Today's Tanya Yomi lesson: the rest of chapter 12 and the start of 13 come next/before.
+        val text = SefariaText("", listOf(Chapter(12, listOf(Verse(3, "א", "a"))), Chapter(13, listOf(Verse(1, "א", "a")))))
+        val w = ReaderWindows.fromRef("$part1 12:3-13:5", text)
+        assertEquals(part1, w.bookEn)
+        assertEquals(true, w.firstPartial)
+        assertEquals(true, w.lastPartial)
+        assertEquals(part1 to 13, ReaderWindows.nextFetch(w))
+        assertEquals(part1 to 12, ReaderWindows.prevFetch(w))
+    }
+
+    @Test fun aLessonFromAChaptersStartIsNotPartialAtTheTop() {
+        val text = SefariaText("", listOf(Chapter(4, listOf(Verse(1, "א", "a")))))
+        val w = ReaderWindows.fromRef("$part1 4:1-4:9", text)
+        assertEquals(false, w.firstPartial)
+        assertEquals(true, w.lastPartial)
+        assertEquals(true, ReaderWindows.fromRef("$part1 4:6", text).lastPartial)
+    }
+
     @Test fun nextAndPreviousChapterWithinAPart() {
         val w = window(part1, 4)
         assertEquals(part1 to 5, ReaderWindows.nextFetch(w))

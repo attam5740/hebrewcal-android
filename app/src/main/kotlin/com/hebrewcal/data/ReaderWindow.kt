@@ -39,11 +39,20 @@ object ReaderWindows {
 
     /** Verse counts for the partial-edge test; Sefaria refs mark partial edges with a verse component. */
     fun fromRef(ref: String, text: SefariaText): ReaderWindow {
-        // A Tanya chapter ("Tanya, Part I; Likkutei Amarim 4") has no dotted spec and no verse bounds.
+        // A Tanya chapter ("Tanya, Part I; Likkutei Amarim 4") has no dotted spec. A day's lesson
+        // ("… 12:3-13:5") is bounded by segment, so its edge chapters are partial like a Torah range's.
         NavBooks.TANYA.firstOrNull { ref.startsWith(it.ref) }?.let { part ->
             val chapters = text.chapters
             val first = chapters.firstOrNull()?.number ?: 1
-            return ReaderWindow(part.ref, chapters, first, chapters.lastOrNull()?.number ?: first, false, false)
+            val spec = ref.removePrefix(part.ref).trim()
+            val start = spec.substringBefore('-')
+            val end = spec.substringAfter('-', start)
+            val startSegment = start.substringAfter(':', "").toIntOrNull()
+            return ReaderWindow(
+                part.ref, chapters, first, chapters.lastOrNull()?.number ?: first,
+                firstPartial = startSegment != null && startSegment > 1,
+                lastPartial = end.contains(':')
+            )
         }
         // Sefaria writes "I_Samuel" in some refs; the books are named with a space.
         val book = ref.substringBefore(".").replace('_', ' ')
