@@ -227,6 +227,9 @@ class CalendarActivity : ComponentActivity() {
                                     if (c.isRoshChodesh) {
                                         Box(Modifier.padding(start = 2.dp).size(5.dp).background(ROSH_CHODESH, CircleShape))
                                     }
+                                    if (c.hasPersonal) {
+                                        Box(Modifier.padding(start = 2.dp).size(5.dp).background(PERSONAL_MARK, CircleShape))
+                                    }
                                 }
                             }
                         }
@@ -286,3 +289,4 @@ internal val ACTIVE_GOLD = Color(0xFFFFD255)
 internal val INACTIVE = Color(0xE6FFFFFF)
 internal val SCRIM = Color(0xFF2E2E2E).copy(alpha = 0.5f)
 private val ROSH_CHODESH = Color(0xFF7EC8E3)
+private val PERSONAL_MARK = Color(0xFFE8A0BF)

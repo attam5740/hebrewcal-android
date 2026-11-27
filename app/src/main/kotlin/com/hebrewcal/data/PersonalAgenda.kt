@@ -60,6 +60,15 @@ object PersonalAgenda {
         }.sortedBy { it.entry.name }
     }
 
+    /** Civil dates in [from]..[to] on which any of [entries] falls (calendar marks), honouring the yahrzeit first anniversary. */
+    fun datesIn(entries: List<PersonalDate>, from: LocalDate, to: LocalDate): Set<LocalDate> {
+        val years = JewishDate(from).jewishYear..JewishDate(to).jewishYear
+        return entries.flatMap { entry ->
+            val first = if (entry.occasion == Occasion.YAHRZEIT) entry.hebrew.year + 1 else entry.hebrew.year
+            years.filter { it >= first }.map { PersonalCalendar.occurrence(entry, it) }
+        }.filter { !it.isBefore(from) && !it.isAfter(to) }.toSet()
+    }
+
     fun line(item: AgendaItem, hebrew: Boolean): String {
         val name = item.entry.name
         return when (item.kind) {

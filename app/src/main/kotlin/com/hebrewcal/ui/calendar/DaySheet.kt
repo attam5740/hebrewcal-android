@@ -42,7 +42,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.hebrewcal.data.CalendarLocation
 import com.hebrewcal.data.CelestialArcData
 import com.hebrewcal.data.CelestialCalculator
+import com.hebrewcal.data.HebrewDay
 import com.hebrewcal.data.LearningPick
+import com.hebrewcal.data.PersonalAgenda
+import com.hebrewcal.ui.settings.SettingsActivity
+import com.kosherjava.zmanim.hebrewcalendar.JewishDate
 import com.hebrewcal.data.SegmentPortions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -232,6 +236,24 @@ fun DaySheet(
                         LearningPick.TANYA, LearningPick.DAF -> LinkRow(rowLabel, "") { openLearning(pick) }
                     }
                 }
+                HorizontalDivider(
+                    Modifier.padding(vertical = 10.dp),
+                    thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f)
+                )
+                if (d.personal.isNotEmpty()) {
+                    Text(if (hebrew) "תאריכים אישיים" else "Personal dates", color = ACTIVE_GOLD, fontSize = 14.sp)
+                    d.personal.forEach {
+                        Text(PersonalAgenda.line(it, hebrew), color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(vertical = 3.dp))
+                    }
+                }
+                Text(
+                    if (hebrew) "+ הוספת תאריך אישי ביום זה" else "+ Add a personal date on this day",
+                    color = ACTIVE_GOLD, fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        val jd = JewishDate(d.date)
+                        onOpen(SettingsActivity.newPersonalDateIntent(ctx, HebrewDay(jd.jewishYear, jd.jewishMonth, jd.jewishDayOfMonth)))
+                    }.padding(vertical = 8.dp)
+                )
                 HorizontalDivider(
                     Modifier.padding(vertical = 10.dp),
                     thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f)

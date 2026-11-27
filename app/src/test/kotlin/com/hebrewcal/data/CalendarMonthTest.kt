@@ -68,4 +68,20 @@ class CalendarMonthTest {
             )
         }
     }
+
+    @Test fun personalDayIsMarked() {
+        val d = LocalDate.of(2026, 9, 20)
+        val g = CalendarMonths.hebrewMonth(5787, JewishDate.TISHREI, false, false, today, personalDays = setOf(d))
+        assertEquals(listOf(d), g.cells.filter { it.hasPersonal }.map { it.date })
+        assertTrue(CalendarMonths.hebrewMonth(5787, JewishDate.TISHREI, false, false, today).cells.none { it.hasPersonal })
+    }
+
+    @Test fun withPersonalMarksOccurrencesAndSkipsYahrzeitBeforeFirstAnniversary() {
+        val hd = JewishDate(LocalDate.of(2026, 9, 20))
+        val mk = { year: Int -> PersonalDate("a", "Sara", Occasion.YAHRZEIT, null, HebrewDay(year, hd.jewishMonth, hd.jewishDayOfMonth)) }
+        val base = CalendarMonths.hebrewMonth(5787, JewishDate.TISHREI, false, false, today)
+        val marked = CalendarMonths.withPersonal(base, listOf(mk(5780)))
+        assertEquals(listOf(LocalDate.of(2026, 9, 20)), marked.cells.filter { it.hasPersonal }.map { it.date })
+        assertTrue(CalendarMonths.withPersonal(base, listOf(mk(5787))).cells.none { it.hasPersonal })
+    }
 }

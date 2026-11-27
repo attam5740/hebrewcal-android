@@ -92,8 +92,9 @@ class CalendarMonthWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_erro
             val grid = runCatching {
                 val israel = prefs.location == CalendarLocation.ISRAEL
                 val he = prefs.language == CalendarLanguage.HEBREW
-                if (anchor.hebrew) CalendarMonths.hebrewMonth(anchor.year, anchor.month, israel, he, today)
+                val base = if (anchor.hebrew) CalendarMonths.hebrewMonth(anchor.year, anchor.month, israel, he, today)
                 else CalendarMonths.gregorianMonth(anchor.year, anchor.month, israel, he, today)
+                CalendarMonths.withPersonal(base, prefs.personalDates)
             }.onFailure { Log.e(TAG, "month grid failed", it) }.getOrNull()
             val context = LocalContext.current
             val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(LocalGlanceId.current)
@@ -209,6 +210,13 @@ private fun MonthContent(prefs: UserPreferences, anchor: MonthAnchor, grid: Mont
                                 small, maxLines = 1,
                                 style = TextStyle(color = if (c.inMonth) muted else dim, fontSize = TextUnit(9f, TextUnitType.Sp), textAlign = TextAlign.Center)
                             )
+                            if (c.hasPersonal) {
+                                // Third child of the cell Column: a rose dot (text glyph, as Glance has no shapes without a drawable).
+                                Text(
+                                    "•",
+                                    style = TextStyle(color = ColorProvider(Color(0xFFE8A0BF)), fontSize = TextUnit(9f, TextUnitType.Sp), textAlign = TextAlign.Center)
+                                )
+                            }
                         }
                     }
                 }

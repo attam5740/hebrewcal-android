@@ -77,8 +77,9 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
     fun grid(p: UserPreferences, v: View, today: LocalDate = LocalDate.now()): MonthGrid {
         val israel = p.location == CalendarLocation.ISRAEL
         val he = p.language == CalendarLanguage.HEBREW
-        return if (v.hebrewMode) CalendarMonths.hebrewMonth(v.hYear, v.hMonth, israel, he, today)
+        val base = if (v.hebrewMode) CalendarMonths.hebrewMonth(v.hYear, v.hMonth, israel, he, today)
         else CalendarMonths.gregorianMonth(v.gYear, v.gMonth, israel, he, today)
+        return CalendarMonths.withPersonal(base, p.personalDates)
     }
 
     /**
@@ -145,7 +146,9 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
         val moonInfo: MoonPhaseInfo,
         val birkatHaLevana: BirkatHaLevanaInfo,
         val latitude: Double,
-        val longitude: Double
+        val longitude: Double,
+        /** Personal dates that fall on this day. */
+        val personal: List<AgendaItem> = emptyList()
     )
 
     private val _detail = MutableStateFlow<DayDetail?>(null)
@@ -269,7 +272,8 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
             moonInfo = moonInfo,
             birkatHaLevana = birkatHaLevana,
             latitude = lat,
-            longitude = lng
+            longitude = lng,
+            personal = PersonalAgenda.onDay(p.personalDates, date)
         )
     }
 }
