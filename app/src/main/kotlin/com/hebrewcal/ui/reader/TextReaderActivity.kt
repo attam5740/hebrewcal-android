@@ -127,12 +127,14 @@ class TextReaderActivity : ComponentActivity() {
             var textMode by rememberSaveable { mutableStateOf(textMode0) }
             var nikkud by rememberSaveable { mutableStateOf(nikkud0) }
             var teamim by rememberSaveable { mutableStateOf(teamim0) }
-            var byAliyot by rememberSaveable { mutableStateOf(false) }
+            // null until the user taps the toggle; until then the Portion segment follows its open aliyah.
+            var byAliyotChoice by rememberSaveable { mutableStateOf<Boolean?>(null) }
             var showNav by rememberSaveable { mutableStateOf(false) }
             var barExpanded by rememberSaveable { mutableStateOf(false) }
             val contentInteractionSource = remember { MutableInteractionSource() }
             val segments by vm.segments.collectAsState()
             val haftarahChoices by vm.haftarahChoices.collectAsState()
+            val byAliyot = partitionByAliyot(byAliyotChoice, state.openAliyah)
             // What this segment offers: a toggle it lacks is hidden, and its setting does not apply.
             val opts = DisplayOptions.forMode(state.mode)
             val shownTextMode = if (textMode == MODE_TIKKUN && !opts.tikkun) MODE_HE else textMode
@@ -208,7 +210,7 @@ class TextReaderActivity : ComponentActivity() {
                         },
                         onNikkud = { nikkud = !nikkud; if (!nikkud) teamim = false },
                         onTeamim = { teamim = !teamim; if (teamim) nikkud = true },
-                        onAliyot = { byAliyot = !byAliyot },
+                        onAliyot = { byAliyotChoice = !byAliyot },
                         onClose = { finish() }
                     )
                     // One segment per pick; prayers are not learning, so they have none.
@@ -973,3 +975,9 @@ private fun FastScrollThumb(
         Box(Modifier.width(6.dp).fillMaxHeight(0.4f).background(Color.White.copy(alpha = 0.4f)))
     }
 }
+
+/**
+ * Whether the text is partitioned by aliyot: the user's own choice once made, otherwise on when the
+ * segment opens at today's aliyah (so its folds and scroll apply).
+ */
+internal fun partitionByAliyot(userChoice: Boolean?, openAliyah: Int?): Boolean = userChoice ?: (openAliyah != null)

@@ -264,9 +264,8 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         if (!s.loading && s.error == null) saved.save(cur, Saved(s, window, loadedKey))
     }
 
-    /** Turns a pick on or off; the toggle follows through [segments]. Same preference as Settings. */
-    fun togglePick(pick: LearningPick) = viewModelScope.launch { prefsRepo.toggleLearningPick(pick) }
-
+    /** Turns a pick on or off; the toggle follows through [segments]. Same preference and follow-through as Settings. */
+    fun togglePick(pick: LearningPick) = viewModelScope.launch { prefsRepo.toggleLearningPickAndRefresh(pick) }
 
     /** Today's nightfall-advanced date at the user's location (civil date without one). */
     private fun advancedToday(): LocalDate {

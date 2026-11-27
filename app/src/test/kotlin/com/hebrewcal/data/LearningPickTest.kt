@@ -34,4 +34,11 @@ class LearningPickTest {
         val p = UserPreferences(learningPicks = setOf(DAF, TANYA, TEHILIM))
         assertEquals(listOf(TEHILIM, TANYA, DAF), p.orderedPicks())
     }
+
+    @Test fun effectivePicksFromPreferencesMigrateOrReadStored() {
+        val old = androidx.datastore.preferences.core.mutablePreferencesOf(PreferenceKeys.CHITAS_BUTTON_ON to true)
+        assertEquals(setOf(TEHILIM, PORTION, TANYA), effectiveLearningPicks(old))
+        val stored = androidx.datastore.preferences.core.mutablePreferencesOf(PreferenceKeys.LEARNING_PICKS to "DAF")
+        assertEquals(setOf(DAF), effectiveLearningPicks(stored))
+    }
 }

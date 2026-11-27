@@ -53,6 +53,24 @@ class DafSequenceTest {
         assertEquals(2, DafSequence.indicesFor("Jerusalem Talmud Shekalim 1:1-2")!!.count())
     }
 
+    @Test fun yerushalmiThreeLevelCalendarRefs() {
+        // Real Sefaria calendar refs (2021-03-25 and 2021-04-05).
+        assertEquals(
+            listOf("Jerusalem Talmud Shekalim 1:4"),
+            DafSequence.indicesFor("Jerusalem Talmud Shekalim 1:4:3-21")!!.map(DafSequence::ref)
+        )
+        assertEquals(
+            listOf("Jerusalem Talmud Shekalim 5:3", "Jerusalem Talmud Shekalim 5:4"),
+            DafSequence.indicesFor("Jerusalem Talmud Shekalim 5:3:8-4:17")!!.map(DafSequence::ref)
+        )
+    }
+
+    @Test fun shekalimDialValueResolves() {
+        val shekalim = NavBooks.TALMUD.flatMap { it.books }.first { it.ref == "Jerusalem Talmud Shekalim" }
+        val indices = DafSequence.indicesFor(NavBooks.talmudRef(shekalim, 2))
+        assertTrue(indices != null && indices.first <= indices.last)
+    }
+
     @Test fun headersInBothLanguages() {
         val a = indexOf("Arakhin 10a")
         assertEquals("ערכין י׳ ע״א", DafSequence.header(a, true))

@@ -14,7 +14,7 @@ which is what F-Droid shows.
   for tractate and daf. Talmud text: William Davidson Edition (Koren), CC BY-NC, via Sefaria.
 - **Haftarah glyph** beside the other learning glyphs, opening the week's haftarah directly.
 - **Reader segments**: each pick scrolls as its own segment, with display options (nikkud,
-  te'amim, language) kept per segment. Parsha aliyot fold up, with today's aliyah open.
+  te'amim, language) global and hidden in segments that lack them. Parsha aliyot fold up, with today's aliyah open.
 - **Notification learning items** show a glyph and the reference, and wrap onto two rows when
   they do not fit on one, and go glyph-only when the collapsed row is tight. The widget shows a
   row of glyphs when it is small.

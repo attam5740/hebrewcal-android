@@ -201,6 +201,8 @@ fun DaySheet(
                         advancedDate = learnDate, segment = pick.name)
                 )
                 val dayParsha = d.parsha
+                // Parsha and Haftarah share one fetch, so its loading / offline line is shown once.
+                var parshaStatusShown = false
                 SegmentPortions.daySheetRows(prefs.orderedPicks(), isToday).forEach { pick ->
                     val rowLabel = when (pick) {
                         LearningPick.TEHILIM -> if (hebrew) "תהילים יומי" else "Daily Tehillim"
@@ -213,13 +215,14 @@ fun DaySheet(
                         LearningPick.TEHILIM ->
                             LinkRow(rowLabel, ReaderButtons.tehillimLabel(d.tehillim, hebrew)) { openLearning(pick) }
                         LearningPick.PORTION, LearningPick.HAFTARAH -> when {
-                            d.parshaLoading ->
-                                Text(if (hebrew) "טוען פרשה…" else "Loading parsha…", color = INACTIVE, fontSize = 12.sp)
-                            dayParsha == null ->
+                            d.parshaLoading || dayParsha == null -> if (!parshaStatusShown) {
+                                parshaStatusShown = true
                                 Text(
-                                    if (hebrew) "אין חיבור לאינטרנט" else "No internet connection",
+                                    if (d.parshaLoading) (if (hebrew) "טוען פרשה…" else "Loading parsha…")
+                                    else if (hebrew) "אין חיבור לאינטרנט" else "No internet connection",
                                     color = INACTIVE, fontSize = 12.sp
                                 )
+                            }
                             pick == LearningPick.PORTION ->
                                 LinkRow(rowLabel, if (hebrew) dayParsha.nameHe else dayParsha.nameEn) { openLearning(pick) }
                             else -> dayParsha.haftarot.firstOrNull()?.let { h ->

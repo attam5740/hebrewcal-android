@@ -33,6 +33,7 @@ import com.hebrewcal.ui.reader.TextReaderActivity
 import com.hebrewcal.ui.calendar.CalendarActivity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.*
 
 private const val TAG = "HebrewCalWidget"
@@ -50,12 +51,17 @@ private suspend fun learningLabelsFor(
     if (picks.isEmpty()) return emptyMap()
     val repo = SefariaRepository(context)
     val diaspora = prefs.location == CalendarLocation.DIASPORA
-    val weekly = if (LearningPick.PORTION in picks || LearningPick.HAFTARAH in picks)
-        repo.parshaFor(ChitasSchedule.parshaDateFor(advanced), diaspora).getOrNull() else null
-    val daily = if (LearningPick.TANYA in picks || LearningPick.DAF in picks)
-        repo.dayFor(advanced, diaspora).getOrNull() else null
-    val tomorrow = if (LearningPick.TANYA in picks && !daily?.tanyaRef.isNullOrBlank())
-        repo.dayFor(advanced.plusDays(1), diaspora).getOrNull() else null
+    // A time limit so a slow network never holds up the redraw; on a timeout the network-backed picks are glyph-only.
+    val fetched = withTimeoutOrNull(3_000) {
+        val weekly = if (LearningPick.PORTION in picks || LearningPick.HAFTARAH in picks)
+            repo.parshaFor(ChitasSchedule.parshaDateFor(advanced), diaspora).getOrNull() else null
+        val daily = if (LearningPick.TANYA in picks || LearningPick.DAF in picks)
+            repo.dayFor(advanced, diaspora).getOrNull() else null
+        val tomorrow = if (LearningPick.TANYA in picks && !daily?.tanyaRef.isNullOrBlank())
+            repo.dayFor(advanced.plusDays(1), diaspora).getOrNull() else null
+        Triple(weekly, daily, tomorrow)
+    }
+    val (weekly, daily, tomorrow) = fetched ?: Triple(null, null, null)
     return picks.associateWith { pick ->
         runCatching {
             if (pick == LearningPick.TEHILIM) {
@@ -339,13 +345,19 @@ fun HebrewDateWidgetContent(
                 val size = LocalSize.current
                 if (size.width < 220.dp || size.height < 180.dp) {
                     // SMALL: glyphs only, every pick present.
-                    Row(modifier = GlanceModifier.padding(top = 8.dp)) {
+                    // Each glyph is a full 16dp inside a 28dp tap target (spacing outside the glyph's size).
+                    Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.End) {
                         learningLabels.keys.forEach { pick ->
-                            androidx.glance.Image(
-                                provider = ImageProvider(pick.glyphRes()), contentDescription = if (hebrew) pick.labelHe else pick.labelEn,
-                                colorFilter = androidx.glance.ColorFilter.tint(goldColor),
-                                modifier = GlanceModifier.size(width = 16.dp, height = 16.dp).padding(start = 6.dp).clickable(openPick(pick))
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = GlanceModifier.size(width = 28.dp, height = 28.dp).clickable(openPick(pick))
+                            ) {
+                                androidx.glance.Image(
+                                    provider = ImageProvider(pick.glyphRes()), contentDescription = if (hebrew) pick.labelHe else pick.labelEn,
+                                    colorFilter = androidx.glance.ColorFilter.tint(goldColor),
+                                    modifier = GlanceModifier.size(width = 16.dp, height = 16.dp)
+                                )
+                            }
                         }
                     }
                 } else Column(horizontalAlignment = Alignment.End) {

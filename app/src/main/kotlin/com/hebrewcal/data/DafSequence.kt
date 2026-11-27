@@ -126,11 +126,11 @@ object DafSequence {
     fun isBavli(index: Int): Boolean = sections[index - 1].kind == Kind.BAVLI
 
     private val BAVLI_REF = Regex("^(.+?) (\\d+)([ab])?$")
-    private val RANGE_REF = Regex("^(.+?) (\\d+)(?::(\\d+))?(?:-(\\d+)(?::(\\d+))?)?$")
+    private val RANGE_REF = Regex("^(.+?) (\\d+)(?::(\\d+))?(?::(\\d+))?(?:-(\\d+)(?::(\\d+))?)?$")
 
     /**
      * The sections a Sefaria calendar ref covers: a whole daf ("Arakhin 10") is both amudim, a Mishnah
-     * range ("Mishnah Kinnim 2:1-3:1") its chapters, a Yerushalmi range its halakhot. Null if unknown.
+     * range ("Mishnah Kinnim 2:1-3:1") its chapters, a Yerushalmi range its halakhot (segment levels like \"1:4:3-21\" are ignored). Null if unknown.
      */
     fun indicesFor(calendarRef: String): IntRange? {
         val ref = calendarRef.trim()
@@ -146,11 +146,20 @@ object DafSequence {
         val title = m.groupValues[1]
         val c1 = m.groupValues[2].toInt()
         val h1 = m.groupValues[3].toIntOrNull()
-        val end = m.groupValues[4].toIntOrNull()
-        val endH = m.groupValues[5].toIntOrNull()
-        // "C:H1-H2" ends in the same chapter; "C1:H1-C2:H2" ends in another; "C1-C2" are bare chapters.
-        val c2 = if (end == null) c1 else if (endH != null || h1 == null) end else c1
-        val h2 = endH ?: if (h1 != null) (end ?: h1) else null
+        val seg1 = m.groupValues[4].toIntOrNull()
+        val end = m.groupValues[5].toIntOrNull()
+        val endH = m.groupValues[6].toIntOrNull()
+        val c2: Int
+        val h2: Int?
+        if (seg1 != null) {
+            // Three-level "C:H:S1-S2" stays in one halakha; "C:H:S1-H2:S2" ends in another halakha of the chapter.
+            c2 = c1
+            h2 = if (endH != null) end else h1
+        } else {
+            // "C:H1-H2" ends in the same chapter; "C1:H1-C2:H2" ends in another; "C1-C2" are bare chapters.
+            c2 = if (end == null) c1 else if (endH != null || h1 == null) end else c1
+            h2 = endH ?: if (h1 != null) (end ?: h1) else null
+        }
         if (title.startsWith("Mishnah ")) {
             val hits = (c1..c2).mapNotNull { indexByRef["$title $it"] }
             return if (hits.isEmpty()) null else hits.first()..hits.last()

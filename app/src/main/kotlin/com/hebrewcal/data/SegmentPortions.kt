@@ -47,7 +47,7 @@ object SegmentPortions {
             val leg = daily?.let { ChitasSchedule.tanyaLegRef(it, tomorrow) }
             if (daily == null || leg == null || leg.ref.isBlank()) SegmentPortion.Unavailable
             else SegmentPortion.Text(
-                "tanya", leg.ref, (if (hebrew) daily.tanyaLabelHe else daily.tanyaLabel).ifBlank { "Tanya" },
+                "tanya", leg.ref, (if (hebrew) daily.tanyaLabelHe else daily.tanyaLabel).ifBlank { if (hebrew) LearningPick.TANYA.labelHe else "Tanya" },
                 trimLast = leg.trimLast
             )
         }

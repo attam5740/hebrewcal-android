@@ -80,9 +80,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleLearningPick(pick: LearningPick) = viewModelScope.launch {
-        prefsRepo.toggleLearningPick(pick)
-        notifyServiceRefresh()
-        reschedulePrefetch()
+        prefsRepo.toggleLearningPickAndRefresh(pick)
     }
 
     fun setShowElulTehillim(show: Boolean) = viewModelScope.launch {

@@ -210,6 +210,14 @@ object PreferenceKeys {
 inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
     enumValues<E>().firstOrNull { it.name == name } ?: default
 
+/** The picks a [Preferences] snapshot means: the stored set, or the one migrated from the older switches. */
+internal fun effectiveLearningPicks(prefs: Preferences): Set<LearningPick> = LearningPicks.migrate(
+    prefs[PreferenceKeys.SHOW_TEHILLIM_BUTTON],
+    prefs[PreferenceKeys.SHOW_PARSHA_BUTTON],
+    prefs[PreferenceKeys.CHITAS_BUTTON_ON],
+    prefs[PreferenceKeys.LEARNING_PICKS]
+)
+
 class UserPreferencesRepository(private val context: Context) {
 
     val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -228,12 +236,7 @@ class UserPreferencesRepository(private val context: Context) {
             zmanimManualLng = prefs[PreferenceKeys.ZMANIM_MANUAL_LNG] ?: 0.0,
             selectedZmanim = prefs[PreferenceKeys.SELECTED_ZMANIM] ?: DEFAULT_SELECTED_ZMANIM,
             readerTextSizeSp = prefs[PreferenceKeys.READER_TEXT_SIZE] ?: 18f,
-            learningPicks = LearningPicks.migrate(
-                prefs[PreferenceKeys.SHOW_TEHILLIM_BUTTON],
-                prefs[PreferenceKeys.SHOW_PARSHA_BUTTON],
-                prefs[PreferenceKeys.CHITAS_BUTTON_ON],
-                prefs[PreferenceKeys.LEARNING_PICKS]
-            ),
+            learningPicks = effectiveLearningPicks(prefs),
             showElulTehillim = prefs[PreferenceKeys.SHOW_ELUL_TEHILLIM] ?: true,
             prefetchNetwork = enumOr(prefs[PreferenceKeys.PREFETCH_NETWORK], PrefetchNetwork.WIFI),
             prefetchTehillimDays = prefs[PreferenceKeys.PREFETCH_TEHILLIM_DAYS] ?: 7,
@@ -308,10 +311,23 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[PreferenceKeys.LEARNING_PICKS] = LearningPicks.encode(picks) }
     }
 
-    /** Flips [pick], starting from the effective (possibly migrated) set. */
+    /** Flips [pick], starting from the effective (possibly migrated) set, read inside the same edit. */
     suspend fun toggleLearningPick(pick: LearningPick) {
-        val current = preferences.first().learningPicks
-        updateLearningPicks(if (pick in current) current - pick else current + pick)
+        context.dataStore.edit { prefs ->
+            val current = effectiveLearningPicks(prefs)
+            prefs[PreferenceKeys.LEARNING_PICKS] = LearningPicks.encode(if (pick in current) current - pick else current + pick)
+        }
+    }
+
+    /**
+     * [toggleLearningPick], then the follow-through every toggle needs (Settings and the reader alike):
+     * the notification and widget redraw, and the text prefetch is rescheduled for the new picks.
+     */
+    suspend fun toggleLearningPickAndRefresh(pick: LearningPick) {
+        toggleLearningPick(pick)
+        com.hebrewcal.service.CalendarNotificationService.refresh(context)
+        val network = preferences.first().prefetchNetwork
+        com.hebrewcal.service.TextPrefetch.schedule(context, network, runNow = true)
     }
 
     suspend fun updateShowElulTehillim(show: Boolean) {

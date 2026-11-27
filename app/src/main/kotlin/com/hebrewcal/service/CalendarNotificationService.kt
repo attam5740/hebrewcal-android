@@ -81,12 +81,18 @@ class CalendarNotificationService : Service() {
         if (picks.isEmpty()) return emptyList()
         val repo = SefariaRepository(applicationContext)
         val diaspora = prefs.location == CalendarLocation.DIASPORA
-        val weekly = if (LearningPick.PORTION in picks || LearningPick.HAFTARAH in picks)
-            repo.parshaFor(ChitasSchedule.parshaDateFor(advanced), diaspora).getOrNull() else null
-        val daily = if (LearningPick.TANYA in picks || LearningPick.DAF in picks)
-            repo.dayFor(advanced, diaspora).getOrNull() else null
-        val tomorrow = if (LearningPick.TANYA in picks && !daily?.tanyaRef.isNullOrBlank())
-            repo.dayFor(advanced.plusDays(1), diaspora).getOrNull() else null
+        // The fetches get a time limit so a slow network never holds up the notification; on a timeout
+        // the network-backed segments show their glyph only.
+        val fetched = withTimeoutOrNull(FETCH_TIMEOUT_MS) {
+            val weekly = if (LearningPick.PORTION in picks || LearningPick.HAFTARAH in picks)
+                repo.parshaFor(ChitasSchedule.parshaDateFor(advanced), diaspora).getOrNull() else null
+            val daily = if (LearningPick.TANYA in picks || LearningPick.DAF in picks)
+                repo.dayFor(advanced, diaspora).getOrNull() else null
+            val tomorrow = if (LearningPick.TANYA in picks && !daily?.tanyaRef.isNullOrBlank())
+                repo.dayFor(advanced.plusDays(1), diaspora).getOrNull() else null
+            Triple(weekly, daily, tomorrow)
+        }
+        val (weekly, daily, tomorrow) = fetched ?: Triple(null, null, null)
         return picks.map { pick ->
             val reference = try {
                 if (pick == LearningPick.TEHILIM) {
@@ -427,6 +433,7 @@ class CalendarNotificationService : Service() {
 
     companion object {
         private const val TAG = "HebrewCalService"
+        private const val FETCH_TIMEOUT_MS = 3_000L
         const val ZMAN_ALARM_BASE_REQUEST_CODE = 2000
         const val MIDNIGHT_ALARM_REQUEST_CODE = 2100
         const val RESTART_REQUEST_CODE = 2200
