@@ -65,4 +65,4 @@ Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notific
 • No analytics or tracking
 • Personal dates stay on your device and in your backup file
 • Location used only once to match the nearest city; stored locally and never transmitted
-• Calendar and zmanim work fully offline; Sefaria texts are cached for offline use
+• Calendar and zmanim work fully offline; texts come from the Sefaria API, cached for offline use

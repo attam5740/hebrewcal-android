@@ -18,7 +18,7 @@ which is what F-Droid shows.
 - **Shul times**: Settings -> Shul times holds a list, each entry a fixed time or a rule (sunset,
   candle lighting, Havdalah or sunrise, plus or minus minutes) on the eve or the day. Rules are
   recalculated every week, and the list is kept in the settings backup.
-- **Hebrew city names**: the built-in cities have Hebrew names.
+- **Hebrew city names**: the built-in cities have Hebrew names, which appear on the Hebrew card.
 - **Special-day readings**: on a day with a Torah reading of its own (Rosh Chodesh, Chanukah, the
   fast days, Purim and every Yom Tov day, in the Diaspora and in Israel) the day sheet shows a
   "Today's reading" row above the Parsha row. The Parsha pick opens that reading, with its aliyot
