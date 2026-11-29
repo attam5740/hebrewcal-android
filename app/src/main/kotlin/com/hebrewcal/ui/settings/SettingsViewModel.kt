@@ -212,6 +212,75 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- sharing settings (see SettingsShare) ----
+
+    /** What a scan, file or pasted text brought in, waiting for the user to choose what to apply. */
+    private val _incoming = MutableStateFlow<Shared?>(null)
+    val incoming: StateFlow<Shared?> = _incoming
+
+    /** A message about the last share or import (shown once), or null. */
+    private val _shareMessage = MutableStateFlow<String?>(null)
+    val shareMessage: StateFlow<String?> = _shareMessage
+
+    fun clearIncoming() { _incoming.value = null }
+    fun clearShareMessage() { _shareMessage.value = null }
+
+    /** What the user could share now: the stored values of [parts], by name. */
+    suspend fun shareSelection(parts: Set<SharePart>): Shared = SettingsShare.select(prefsRepo.currentValues(), parts)
+
+    /** Reads [text] (a code or a file's JSON) as an incoming share; says why when it is not one. */
+    fun loadShareText(text: String) {
+        try {
+            val s = SettingsShare.parse(text)
+            _incoming.value = s.takeIf { it.parts.isNotEmpty() }
+            if (s.parts.isEmpty()) _shareMessage.value = "Nothing to import in that code"
+        } catch (e: Exception) {
+            val m = e.message.orEmpty()
+            _shareMessage.value = when {
+                "update the app" in m -> "That code was made by a newer version of the app: update this app to read it"
+                text.contains("HC1:") -> "The code looks damaged or cut off: copy it again, in full"
+                else -> "That is not a Hebrew Calendar settings file or code"
+            }
+        }
+    }
+
+    fun showShareMessage(message: String) { _shareMessage.value = message }
+
+    fun loadShareUri(uri: Uri) = viewModelScope.launch {
+        val text = try {
+            withContext(Dispatchers.IO) {
+                getApplication<Application>().contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+            }
+        } catch (e: Exception) { null }
+        if (text == null) _shareMessage.value = "Couldn't read that file" else loadShareText(text)
+    }
+
+    fun loadShareImage(uri: Uri) = viewModelScope.launch {
+        val text = withContext(Dispatchers.IO) {
+            runCatching {
+                getApplication<Application>().contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it) }
+                    ?.let { QrCodes.decode(it) }
+            }.getOrNull()
+        }
+        if (text == null) _shareMessage.value = "No QR code found in that picture" else loadShareText(text)
+    }
+
+    fun applyIncoming(chosen: Set<SharePart>, mode: PersonalMode) = viewModelScope.launch {
+        val shared = _incoming.value ?: return@launch
+        _shareMessage.value = try {
+            val n = prefsRepo.applyShared(shared, chosen, mode)
+            notifyServiceRefresh()
+            _incoming.value = null
+            if (n == 0) "Already the same as yours" else "Imported"
+        } catch (e: Exception) { "Couldn't import" }
+    }
+
+    /** Writes a share file for [shared] to the cache and returns it for the share sheet. */
+    suspend fun writeShareFile(shared: Shared): java.io.File = withContext(Dispatchers.IO) {
+        val dir = java.io.File(getApplication<Application>().cacheDir, "share").apply { mkdirs() }
+        java.io.File(dir, "hebrew-calendar-settings.hcalset").also { it.writeText(SettingsShare.toFile(shared)) }
+    }
+
     fun savePersonalDate(d: PersonalDate) = viewModelScope.launch {
         prefsRepo.savePersonalDate(d)
         notifyServiceRefresh()

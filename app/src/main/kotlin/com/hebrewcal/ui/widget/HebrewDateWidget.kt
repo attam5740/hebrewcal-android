@@ -204,6 +204,20 @@ class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) 
                 }.onFailure { Log.e(TAG, "shabbat banner failed", it) }.getOrNull()
             } else null
 
+            // The prayer whose time is open now (the user's ticked ones), as the notification's first button.
+            val prayer = if (prefs.prayerButtonsOn && prefs.zmanimManualLat != 0.0 && prefs.zmanimManualLng != 0.0) {
+                runCatching {
+                    PrayerWindows.shown(
+                        PrayerWindows.status(
+                            now, prefs.zmanimManualLat, prefs.zmanimManualLng, timeZone,
+                            prefs.location == CalendarLocation.ISRAEL, prefs.candleLightingOffsetMinutes, prefs.havdalahOpinion,
+                            PrayerButton.values().filter { it.key in prefs.prayerButtons }.toSet()
+                        ).active
+                    ).firstOrNull()
+                }.onFailure { if (it is CancellationException) throw it }
+                    .onFailure { Log.e(TAG, "prayer chip failed", it) }.getOrNull()
+            } else null
+
             // Personal dates and reminders, as in the notification; best-effort like the pill data.
             val personal = runCatching {
                 PersonalAgenda.items(
@@ -224,7 +238,8 @@ class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) 
                     advancedDate  = chitasDate,
                     shabbatBanner = shabbatBanner,
                     havdalahBanner = havdalahBanner,
-                    personal      = personal
+                    personal      = personal,
+                    prayer        = prayer
                 )
             }
             block
@@ -265,7 +280,9 @@ fun HebrewDateWidgetContent(
     advancedDate: String = "",
     shabbatBanner: String? = null,
     havdalahBanner: Boolean = false,
-    personal: List<AgendaItem> = emptyList()
+    personal: List<AgendaItem> = emptyList(),
+    /** The prayer whose time is open now, shown as one chip beside the picks; null for none. */
+    prayer: PrayerWindows.Window? = null
 ) {
     val openHavdalah = androidx.glance.appwidget.action.actionStartActivity(TextReaderActivity.havdalahIntent(context, prefs.nusach, prefs.language))
     val goldColor      = ColorProvider(Color(0xFFD4AF37))
@@ -389,7 +406,7 @@ fun HebrewDateWidgetContent(
             // Glance/RemoteViews containers allow at most 10 children; with all optional
             // rows enabled the outer Column would exceed that, so the picks live in a
             // nested Column / Row (which gets its own child budget).
-            if (learningLabels.isNotEmpty()) {
+            if (learningLabels.isNotEmpty() || prayer != null) {
                 val hebrew = prefs.language == CalendarLanguage.HEBREW
                 // Rows lay out left-to-right unless the phone itself is set to a right-to-left language, where
                 // Android mirrors them already: put the glyph first only when the app's language and the phone's
@@ -406,10 +423,37 @@ fun HebrewDateWidgetContent(
                         ActionParameters.Key<String>(TextReaderActivity.EXTRA_ELUL_REF) to elulRef
                     )
                 )
+                val prayerPick = prayer?.let { w ->
+                    val sp = SiddurPrayer.of(w.button)
+                    val label = sp.label(hebrew)
+                    val refs = Tefillot.refsFor(w.button, prefs.nusach, w.candleKind, w.serviceDay, w.kiddushKind)
+                    Triple(
+                        sp.emoji, label,
+                        actionStartActivity<TextReaderActivity>(
+                            actionParametersOf(
+                                ActionParameters.Key<String>(TextReaderActivity.EXTRA_MODE) to "tefillah",
+                                ActionParameters.Key<String>(TextReaderActivity.EXTRA_REF) to refs.joinToString(Tefillot.REF_SEPARATOR),
+                                ActionParameters.Key<String>(TextReaderActivity.EXTRA_TITLE) to label,
+                                ActionParameters.Key<String>(TextReaderActivity.EXTRA_LANG) to prefs.language.name,
+                                ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_NIKKUD) to true,
+                                ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_TEAMIM) to false,
+                                ActionParameters.Key<Boolean>(TextReaderActivity.EXTRA_DIASPORA) to diaspora,
+                                ActionParameters.Key<String>(TextReaderActivity.EXTRA_NOTE) to
+                                    (TableTexts.noteForPrayer(w.button, w.kiddushKind, prefs.nusach, hebrew) ?: "")
+                            )
+                        )
+                    )
+                }
                 if (size.width < 220.dp || size.height < 180.dp) {
                     // SMALL: glyphs only, every pick present.
                     // Each glyph is a full 20dp inside a 28dp tap target (spacing outside the glyph's size).
                     Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.End) {
+                        prayerPick?.let { (emoji, label, action) ->
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = GlanceModifier.size(width = 28.dp, height = 28.dp).clickable(action)
+                            ) { Text(emoji, style = TextStyle(fontSize = TextUnit(16f, TextUnitType.Sp))) }
+                        }
                         // Right-aligned: in Hebrew the first pick should lead on the right, so reverse.
                         (if (flip) learningLabels.keys.reversed() else learningLabels.keys.toList()).forEach { pick ->
                             Box(
@@ -427,9 +471,10 @@ fun HebrewDateWidgetContent(
                 } else Column(horizontalAlignment = Alignment.End) {
                     // No standalone Spacers: Glance silently drops children beyond its per-container
                     // limit, so each pill carries its own top gap (8dp first, 4dp after).
+                    prayerPick?.let { (emoji, label, action) -> EmojiPill(emoji, label, 8.dp, pillColor, action, flip) }
                     learningLabels.entries.forEachIndexed { i, (pick, label) ->
                         PillRow(pick.glyphRes(), label ?: if (hebrew) pick.labelHe else pick.labelEn,
-                            if (i == 0) 8.dp else 4.dp, pillColor, openPick(pick), flip)
+                            if (i == 0 && prayerPick == null) 8.dp else 4.dp, pillColor, openPick(pick), flip)
                     }
                 }
             }
@@ -504,6 +549,22 @@ internal fun widgetBackgroundRes(opacityPercent: Int): Int = when ((opacityPerce
 
 class HebrewDateWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = HebrewDateWidget()
+}
+
+/** The open prayer's pill: its emoji beside its name, laid out like [PillRow] (emoji first where a line begins). */
+@androidx.compose.runtime.Composable
+private fun EmojiPill(emoji: String, label: String, top: androidx.compose.ui.unit.Dp, tint: ColorProvider, action: androidx.glance.action.Action, flip: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.padding(top = top).clickable(action)) {
+        val labelStyle = TextStyle(textAlign = TextAlign.End, color = tint, fontSize = TextUnit(12f, TextUnitType.Sp), fontWeight = FontWeight.Bold)
+        val emojiStyle = TextStyle(fontSize = TextUnit(14f, TextUnitType.Sp))
+        if (flip) {
+            Text(text = label, style = labelStyle)
+            Text(text = emoji, style = emojiStyle, modifier = GlanceModifier.padding(start = 4.dp))
+        } else {
+            Text(text = emoji, style = emojiStyle)
+            Text(text = label, style = labelStyle, modifier = GlanceModifier.padding(start = 4.dp))
+        }
+    }
 }
 
 /** One reader pill: a glyph (tinted like the text) before its label, the whole row tapping through. */

@@ -31,6 +31,8 @@ fun MainSettingsScreen(
     onNavigateToZmanimSelection: () -> Unit,
     onNavigateToPersonalDates: () -> Unit,
     onNavigateToShulTimes: () -> Unit,
+    onNavigateToShare: () -> Unit,
+    onNavigateToImport: () -> Unit,
     onRequestLocationPermission: () -> Unit,
     onSaveSettings: () -> Unit,
     onRestoreSettings: () -> Unit
@@ -570,42 +572,49 @@ fun MainSettingsScreen(
             )
 
             Spacer(Modifier.height(24.dp))
-            SettingsSectionHeader(icon = Icons.Default.Notifications, title = "Prayer Buttons")
-            // One switch; when on, a compact checklist of which prayers to offer opens below it.
+            SettingsSectionHeader(icon = Icons.Default.MenuBook, title = "Siddur · סידור")
+            Text(
+                "Tick the prayers you want. They fill the day sheet's Siddur list, the notification buttons and the widget chip.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            )
             SwitchSettingRow(
-                label    = "Display siddur at prayer times",
-                subtitle = "A notification button opens each prayer from your custom's siddur while its time is open",
+                label    = "Prayer buttons while a prayer's time is open",
+                subtitle = "A notification button and a widget chip open the prayer from your custom's siddur",
                 checked  = prefs.prayerButtonsOn,
                 onCheck  = viewModel::setPrayerButtonsOn
             )
-            AnimatedVisibility(visible = prefs.prayerButtonsOn) {
+            SiddurGroup.values().forEach { group ->
+                Text(
+                    "${group.labelHe} · ${group.labelEn}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
+                )
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Column(Modifier.padding(vertical = 4.dp)) {
-                        listOf(
-                            Triple(PrayerButton.BIRCHOT_HASHACHAR, "ברכות השחר · Morning Blessings", "dawn – sof zman Shema"),
-                            Triple(PrayerButton.SHACHARIT, "שחרית · Shacharit", "dawn – midday"),
-                            Triple(PrayerButton.MINCHA, "מנחה · Mincha", "mincha gedola – nightfall"),
-                            Triple(PrayerButton.CANDLE_LIGHTING, "הדלקת נרות · Candle Lighting", "1 h before – 1 h after"),
-                            Triple(PrayerButton.HAVDALAH, "הבדלה · Havdalah", "3 h from Havdalah"),
-                            Triple(PrayerButton.KIDDUSH, "קידוש · Kiddush", "Shabbat and Yom Tov, evening and day"),
-                            Triple(PrayerButton.ARVIT, "ערבית · Arvit", "plag – dawn"),
-                            Triple(PrayerButton.SHEMA_AL_HAMITA, "קריאת שמע על המיטה · Bedtime Shema", "nightfall – dawn")
-                        ).forEach { (button, label, window) ->
-                            val checked = button.key in prefs.prayerButtons
+                        SiddurPrayer.values().filter { it.group == group }.forEach { prayer ->
+                            val checked = prayer.isOn(prefs.prayerButtons, prefs.siddurSections)
                             Row(
                                 Modifier.fillMaxWidth()
-                                    .toggleable(value = checked, role = Role.Checkbox) { on -> viewModel.setPrayerButton(button.key, on) }
+                                    .toggleable(value = checked, role = Role.Checkbox) { on ->
+                                        prayer.button?.let { viewModel.setPrayerButton(it.key, on) }
+                                        prayer.section?.let { viewModel.setSiddurSection(it.key, on) }
+                                    }
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(checked = checked, onCheckedChange = null)
                                 Spacer(Modifier.width(8.dp))
+                                Text(prayer.emoji, style = MaterialTheme.typography.titleMedium)
+                                Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(label, style = MaterialTheme.typography.bodyMedium)
-                                    Text(window, style = MaterialTheme.typography.labelSmall,
+                                    Text("${prayer.labelHe} · ${prayer.labelEn}", style = MaterialTheme.typography.bodyMedium)
+                                    Text(prayer.hint, style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -615,36 +624,17 @@ fun MainSettingsScreen(
             }
 
             Spacer(Modifier.height(24.dp))
-            SettingsSectionHeader(icon = Icons.Default.MenuBook, title = "Siddur")
+            SettingsSectionHeader(icon = Icons.Default.SettingsBackupRestore, title = "Backup & share")
             Text(
-                "Which prayers the day sheet's Siddur list shows (the Kiddush of the day appears when one is due)",
+                "Share your settings with another phone by QR code or file, or import theirs. Personal dates are only shared if you choose.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
             )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(Modifier.padding(vertical = 4.dp)) {
-                    SiddurSection.values().forEach { section ->
-                        val checked = section.key in prefs.siddurSections
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .toggleable(value = checked, role = Role.Checkbox) { on -> viewModel.setSiddurSection(section.key, on) }
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(checked = checked, onCheckedChange = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("${section.labelHe} · ${section.labelEn}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onNavigateToShare, modifier = Modifier.weight(1f)) { Text("Share settings") }
+                OutlinedButton(onClick = onNavigateToImport, modifier = Modifier.weight(1f)) { Text("Import") }
             }
-
-            Spacer(Modifier.height(24.dp))
-            SettingsSectionHeader(icon = Icons.Default.SettingsBackupRestore, title = "Backup")
 
             val backupStatus by viewModel.backupStatus.collectAsState()
             Row(

@@ -28,12 +28,12 @@ See the [changelog](CHANGELOG.md) for what is new.
   and is made on the phone
 - **Shul times** — your shul's prayers and lessons, each a fixed time or a rule (sunset, candle
   lighting, Havdalah, sunrise, plus or minus minutes), recalculated weekly
-- **Siddur at the table** — Kiddush, Birkat Hamazon, the after-blessings, Tefilat HaDerech and
-  Sheva Brachot, from your nusach (Ashkenaz, Sefard, Edot HaMizrach or Chabad) via Sefaria, shown
-  when they apply; choose which appear in Settings
-- **Siddur at prayer times** — while a prayer's time is open, the notification offers a button
-  for it: Birchot HaShachar, Shacharit, Mincha, Kiddush, candle lighting, Havdalah, Arvit, Kriat
-  Shema al HaMita
+- **Siddur** — one Settings section, Daily prayers and Special occasions, from your nusach
+  (Ashkenaz, Sefard, Edot HaMizrach or Chabad) via Sefaria. Your ticks fill the day sheet's Siddur
+  list (Kiddush, Birkat Hamazon, Sheva Brachot...), the notification buttons while a prayer's time is
+  open, and a chip on the date widget
+- **Share settings** — send your settings (and shul times, city or personal dates if you choose) to
+  another phone by QR code, pasted code or file, and import with a preview; codes work across versions
 - **Sun, moon and direction** — a sun arc with sunset countdown and sha'ah zmanit, the moon
   phase, the Birkat HaLevana window, and a compass to Jerusalem
 - **Calendar screen** — a full month grid (Hebrew or Gregorian); tap a day for its holidays,
@@ -67,7 +67,7 @@ app/
     ├── widget/        # Glance date and month widgets, date navigator
     ├── calendar/      # Month grid, day sheet, sun arc, Jerusalem compass
     ├── reader/        # Segmented reader, learning toggles and glyphs, aliyah folds
-    ├── share/         # Shabbat card renderer and share sheet
+    ├── share/         # Shabbat card renderer and share sheet (settings sharing is in settings/ and data/SettingsShare)
     ├── settings/      # Settings, zmanim checklist, shul times
     └── theme/         # Material3 dark/light (gold + parchment)
 ```
@@ -96,7 +96,7 @@ Israel/Diaspora), `HebrewDateFormatter`, `ComplexZmanimCalendar` (zmanim) and `G
 | | Candle lighting | 18 / 20 / 30 / 40 min before sunset | 18 |
 | | Havdalah | 8.5° / 42 / 50 / 72 min (Rabbeinu Tam) | 8.5° |
 | | Celestial arc | On / Off | On |
-| Siddur | Prayers listed on the day sheet | Per-prayer checklist | All |
+| Siddur | Prayers on the day sheet, notification and widget | Per-prayer checklist | All |
 | Reader | Download ahead | Off / Wi-Fi / Any network | Wi-Fi |
 | | Tehillim / Parsha ahead | 3 d–2 wk / 1–6 wk | 1 wk / 3 wk |
 | | Widget opacity | 10%–100% | 60% |
@@ -130,6 +130,7 @@ per selected zman; `DATE_CHANGED`/`TIMEZONE_CHANGED` and `BOOT_COMPLETED` receiv
 | `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM` | Precise zman timing |
 | `ACCESS_COARSE_LOCATION` | One-time nearest city for zmanim (optional) |
 | `ACCESS_NOTIFICATION_POLICY` | Staying visible in Do Not Disturb (optional) |
+| `CAMERA` | Scanning a settings QR code, only when you tap Scan (optional) |
 | `INTERNET` | Fetching texts from Sefaria |
 | `WAKE_LOCK` | Alarm delivery |
 
@@ -164,10 +165,10 @@ F-Droid builds every tag from source and compares it with the APK on the GitHub 
 4. It is a **release** build of a clean checkout of that tag, signed with the release key.
 
 ```bash
-git worktree add /tmp/hebrewcal-release v1.27 && cd /tmp/hebrewcal-release
+git worktree add /tmp/hebrewcal-release v1.28 && cd /tmp/hebrewcal-release
 ./gradlew assembleRelease
-scripts/release.sh app/build/outputs/apk/release/app-release-unsigned.apk 1.27
-gh release create v1.27 dist/Hebrew-Calendar-v1.27.apk --title v1.27
+scripts/release.sh app/build/outputs/apk/release/app-release-unsigned.apk 1.28
+gh release create v1.28 dist/Hebrew-Calendar-v1.28.apk --title v1.28
 ```
 
 `scripts/release.sh` refuses debug builds and checks the signing certificate. The keystore and

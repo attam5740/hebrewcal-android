@@ -255,17 +255,9 @@ class CalendarNotificationService : Service() {
                 } catch (e: Exception) { Log.w(TAG, "non-fatal", e); null }
                 val hebrewUi = prefs.language == CalendarLanguage.HEBREW
                 val prayerActions = PrayerWindows.shown(prayers?.active.orEmpty()).map { w ->
-                    val (he, en, icon) = when (w.button) {
-                        PrayerButton.BIRCHOT_HASHACHAR -> Triple("ברכות השחר", "Morning Blessings", "🌅")
-                        PrayerButton.SHACHARIT -> Triple("שחרית", "Shacharit", "☀️")
-                        PrayerButton.MINCHA -> Triple("מנחה", "Mincha", "🌇")
-                        PrayerButton.ARVIT -> Triple("ערבית", "Arvit", "🌃")
-                        PrayerButton.CANDLE_LIGHTING -> Triple("הדלקת נרות", "Candle Lighting", "🕯️")
-                        PrayerButton.HAVDALAH -> Triple("הבדלה", "Havdalah", "🍷")
-                        PrayerButton.KIDDUSH -> Triple("קידוש", "Kiddush", "🍷")
-                        PrayerButton.SHEMA_AL_HAMITA -> Triple("קריאת שמע על המיטה", "Bedtime Shema", "🌙")
-                    }
-                    val title = if (hebrewUi) he else en
+                    val prayer = SiddurPrayer.of(w.button)
+                    val icon = prayer.emoji
+                    val title = prayer.label(hebrewUi)
                     LockscreenNotificationBuilder.PrayerAction(
                         key = w.button.key, label = "$icon $title", title = title,
                         ref = Tefillot.refsFor(w.button, prefs.nusach, w.candleKind, w.serviceDay, w.kiddushKind).joinToString(Tefillot.REF_SEPARATOR),

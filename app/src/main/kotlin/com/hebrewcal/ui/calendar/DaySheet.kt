@@ -35,7 +35,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import com.hebrewcal.R
+import com.hebrewcal.data.PrayerButton
+import com.hebrewcal.data.PrayerWindows
+import com.hebrewcal.data.SiddurGroup
+import com.hebrewcal.data.SiddurPrayer
 import com.hebrewcal.data.SiddurSection
+import com.hebrewcal.data.section
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -309,14 +314,49 @@ fun DaySheet(
                     Modifier.padding(vertical = 10.dp),
                     thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f)
                 )
-                // The Siddur list: a Kiddush leads while one is due (today only). An expandable link,
-                // collapsed by default; the prayers it lists are the user's picks (Settings → Siddur).
+                // The Siddur list, in two subsections: the prayers the user ticked in Settings → Siddur that apply
+                // on this day. Prayers with a time window (services, candles, Havdalah) come from that day's
+                // windows; the table texts (Kiddush while one is due, Birkat Hamazon...) from TableTexts.
+                val dayWindows = remember(d.date, d.latitude, d.longitude, prefs.location, prefs.candleLightingOffsetMinutes, prefs.havdalahOpinion, prefs.prayerButtons) {
+                    if (d.latitude == 0.0 && d.longitude == 0.0) emptyList()
+                    else runCatching {
+                        val zone = java.util.TimeZone.getDefault()
+                        val noon = Date.from(d.date.atTime(12, 0).atZone(zone.toZoneId()).toInstant())
+                        PrayerWindows.windowsFor(
+                            noon, d.latitude, d.longitude, zone, prefs.location == CalendarLocation.ISRAEL,
+                            prefs.candleLightingOffsetMinutes, prefs.havdalahOpinion
+                        ).filter { it.button != PrayerButton.KIDDUSH && it.button.key in prefs.prayerButtons }
+                            .distinctBy { it.button }
+                    }.getOrDefault(emptyList())
+                }
                 val siddurEnabled = SiddurSection.values().filter { it.key in prefs.siddurSections }.toSet()
-                val siddurRows = TableTexts.rowsFor(
+                val tableRows = TableTexts.rowsFor(
                     d.shabbatTimes?.takeIf { isToday }, Date(), d.sunrise, d.yomKippur,
                     d.tonightYomTov, d.todayYomTov, d.tonightRoshHashanah, siddurEnabled
                 )
-                if (siddurRows.isNotEmpty()) {
+                val siddurEntries = (
+                    dayWindows.map { w ->
+                        val prayer = SiddurPrayer.of(w.button)
+                        prayer to {
+                            val label = prayer.label(hebrew)
+                            val refs = Tefillot.refsFor(w.button, prefs.nusach, w.candleKind, w.serviceDay, w.kiddushKind)
+                            onOpen(
+                                reader("tefillah", refs.joinToString(Tefillot.REF_SEPARATOR), label, false)
+                                    .putExtra(TextReaderActivity.EXTRA_NOTE, TableTexts.noteForPrayer(w.button, w.kiddushKind, prefs.nusach, hebrew))
+                            )
+                        }
+                    } + tableRows.map { kind ->
+                        SiddurPrayer.of(kind.section()) to {
+                            val label = if (hebrew) kind.labelHe else kind.labelEn
+                            val refs = Tefillot.tableRefs(kind, prefs.nusach)
+                            onOpen(
+                                reader("tefillah", refs.refs.joinToString(Tefillot.REF_SEPARATOR), label, false)
+                                    .putExtra(TextReaderActivity.EXTRA_NOTE, TableTexts.noteFor(refs.shownFrom, hebrew))
+                            )
+                        }
+                    }
+                ).sortedBy { it.first.ordinal }
+                if (siddurEntries.isNotEmpty()) {
                     var siddurOpen by rememberSaveable { mutableStateOf(false) }
                     Row(
                         Modifier.fillMaxWidth().clickable { siddurOpen = !siddurOpen }.padding(vertical = 8.dp),
@@ -327,14 +367,15 @@ fun DaySheet(
                         Text(if (hebrew) "סידור" else "Siddur", color = ACTIVE_GOLD, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         Text(if (siddurOpen) "▾" else if (hebrew) "◂" else "▸", color = ACTIVE_GOLD, fontSize = 14.sp)
                     }
-                    if (siddurOpen) siddurRows.forEach { kind ->
-                        val label = if (hebrew) kind.labelHe else kind.labelEn
-                        LinkRow(label, "") {
-                            val refs = Tefillot.tableRefs(kind, prefs.nusach)
-                            onOpen(
-                                reader("tefillah", refs.refs.joinToString(Tefillot.REF_SEPARATOR), label, false)
-                                    .putExtra(TextReaderActivity.EXTRA_NOTE, TableTexts.noteFor(refs.shownFrom, hebrew))
+                    if (siddurOpen) SiddurGroup.values().forEach { group ->
+                        val inGroup = siddurEntries.filter { it.first.group == group }
+                        if (inGroup.isNotEmpty()) {
+                            Text(
+                                if (hebrew) group.labelHe else group.labelEn,
+                                color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
                             )
+                            inGroup.forEach { (prayer, open) -> LinkRow("${prayer.emoji}  ${prayer.label(hebrew)}", "") { open() } }
                         }
                     }
                     HorizontalDivider(

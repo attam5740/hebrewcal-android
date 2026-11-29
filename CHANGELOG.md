@@ -4,6 +4,22 @@ All notable changes to Hebrew Calendar are listed here, newest first.
 Version codes match `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`,
 which is what F-Droid shows.
 
+## 1.28 (version code 35)
+
+### Added
+- **Share settings**: Settings → Backup & share → Share settings sends your settings to another phone as a QR code, a code to copy and paste, or a file. You choose what goes: settings and shul times by default, your city and personal dates only if you tick them. Personal dates go by file only, never in a QR code.
+- **Import**: scan a QR code (the camera is asked for only then), read one from a picture, open a file or paste a code. A preview shows what was found, with a tick for each part; personal dates can be added to yours or replace them. Codes are compact (a heavily customised phone is about 400 characters) and work between versions: an older app ignores options it does not know.
+- **One Siddur section** in Settings, in two groups, Daily prayers and Special occasions. One tick per prayer fills the day sheet's Siddur list, the notification buttons and a new chip on the date widget for the prayer open now. New emojis: 🍞 Birkat Hamazon, 🍇 After-blessings, 🧳 Tefilat HaDerech, 💍 Sheva Brachot; Havdalah is now 🔥.
+- **Shul times take lessons** (a topic and a time), listed apart on the card.
+- **Siddur on the day sheet** lists the day's prayers in the same two groups, with an expandable link and its own glyph; glyphs now start each learning row and each widget line.
+
+### Changed
+- The Shabbat card shows sunset and Havdalah by default; morning zmanim are an option and Rabbeinu Tam is gone.
+- Commentaries start folded.
+
+### Fixed
+- Tanya opened chapter 1 on title-page, approbation and foreword days.
+
 ## 1.27 (version code 34)
 
 ### Added

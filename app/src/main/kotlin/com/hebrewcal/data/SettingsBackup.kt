@@ -23,9 +23,11 @@ import kotlinx.serialization.json.put
 object SettingsBackup {
     private const val APP = "com.hebrewcal"
 
-    fun toJson(values: Map<String, Any>): String = buildJsonObject {
+    /** [parts]: what a share file carries (see [SettingsShare]); a full backup leaves it null. */
+    fun toJson(values: Map<String, Any>, parts: List<String>? = null): String = buildJsonObject {
         put("app", APP)
         put("version", 1)
+        if (parts != null) put("parts", JsonArray(parts.map { JsonPrimitive(it) }))
         put("settings", buildJsonObject {
             values.forEach { (name, value) ->
                 put(name, buildJsonObject {
@@ -66,6 +68,10 @@ object SettingsBackup {
         val kept = KEPT_IF_MISSING.filterKeys { it !in imported }.values.flatten().toSet()
         return imported + existing.filterKeys { it in kept }
     }
+
+    /** The "parts" a share file declares, or null for a full backup (which has none). */
+    fun partsOf(json: String): List<String>? =
+        (Json.parseToJsonElement(json).jsonObject["parts"] as? JsonArray)?.map { it.jsonPrimitive.content }
 
     /** Throws on anything that is not a Hebrew Calendar settings file. */
     fun fromJson(json: String): Map<String, Any> {

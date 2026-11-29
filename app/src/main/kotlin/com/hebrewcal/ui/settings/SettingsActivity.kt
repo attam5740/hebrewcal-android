@@ -32,6 +32,17 @@ class SettingsActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let(viewModel::importSettings) }
 
+    // Importing settings: a live QR scan (asks for the camera only now), a picture of a QR code, or a file.
+    private val scanLauncher = registerForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { result ->
+        result.contents?.let(viewModel::loadShareText)
+    }
+    private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let(viewModel::loadShareImage)
+    }
+    private val openShareFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::loadShareUri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -50,6 +61,8 @@ class SettingsActivity : ComponentActivity() {
                     } else if (startRoute != null && !handedOff) {
                         handedOff = true
                         navController.navigate(startRoute)
+                        // A settings file opened from another app arrives as the intent's data.
+                        if (startRoute == "import_settings") intent?.data?.let(viewModel::loadShareUri)
                     }
                 }
                 NavHost(navController = navController, startDestination = "settings") {
@@ -59,6 +72,8 @@ class SettingsActivity : ComponentActivity() {
                             onNavigateToZmanimSelection = { navController.navigate("zmanim_selection") },
                             onNavigateToPersonalDates = { navController.navigate("personal_dates") },
                             onNavigateToShulTimes = { navController.navigate("shul_times") },
+                            onNavigateToShare = { navController.navigate("share_settings") },
+                            onNavigateToImport = { navController.navigate("import_settings") },
                             onRequestLocationPermission = {
                                 locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                             },
@@ -67,6 +82,25 @@ class SettingsActivity : ComponentActivity() {
                             onRestoreSettings = {
                                 importSettingsLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
                             }
+                        )
+                    }
+                    composable("share_settings") {
+                        ShareSettingsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
+                    }
+                    composable("import_settings") {
+                        ImportSettingsScreen(
+                            viewModel = viewModel,
+                            onScan = {
+                                scanLauncher.launch(
+                                    com.journeyapps.barcodescanner.ScanOptions()
+                                        .setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+                                        .setBeepEnabled(false).setOrientationLocked(false)
+                                        .setPrompt("Point at the Hebrew Calendar QR code")
+                                )
+                            },
+                            onPickImage = { pickImageLauncher.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            onPickFile = { openShareFileLauncher.launch(arrayOf("*/*")) },
+                            onBack = { navController.popBackStack() }
                         )
                     }
                     composable("personal_dates") {

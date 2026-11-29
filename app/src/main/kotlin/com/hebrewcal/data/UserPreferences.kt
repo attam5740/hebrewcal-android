@@ -470,6 +470,21 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun exportSettingsJson(): String =
         SettingsBackup.toJson(context.dataStore.data.first().asMap().mapKeys { it.key.name })
 
+    /** The stored preferences, by name. */
+    suspend fun currentValues(): Map<String, Any> = context.dataStore.data.first().asMap().mapKeys { it.key.name }
+
+    /** Makes the phone match [shared] for the [chosen] parts (see [SettingsShare.changes]); returns how many values were written or reset. */
+    suspend fun applyShared(shared: Shared, chosen: Set<SharePart>, mode: PersonalMode): Int {
+        var n = 0
+        context.dataStore.edit { prefs ->
+            val changes = SettingsShare.changes(prefs.asMap().mapKeys { it.key.name }, shared, chosen, mode)
+            prefs.asMap().keys.filter { it.name in changes.remove }.forEach { prefs.remove(it) }
+            changes.set.forEach { (name, v) -> prefs.put(name, v) }
+            n = changes.set.size + changes.remove.size
+        }
+        return n
+    }
+
     /** Replaces all settings with the file's contents (keeping personal dates an older file lacks). Returns how many were restored. */
     suspend fun importSettingsJson(json: String): Int {
         val imported = SettingsBackup.fromJson(json)
@@ -477,18 +492,20 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit { prefs ->
             values = SettingsBackup.restoredValues(prefs.asMap().mapKeys { it.key.name }, imported)
             prefs.clear()
-            values.forEach { (name, v) ->
-                when (v) {
-                    is Boolean -> prefs[booleanPreferencesKey(name)] = v
-                    is Int -> prefs[intPreferencesKey(name)] = v
-                    is Long -> prefs[longPreferencesKey(name)] = v
-                    is Float -> prefs[floatPreferencesKey(name)] = v
-                    is Double -> prefs[doublePreferencesKey(name)] = v
-                    is String -> prefs[stringPreferencesKey(name)] = v
-                    is Set<*> -> prefs[stringSetPreferencesKey(name)] = v.map { it as String }.toSet()
-                }
-            }
+            values.forEach { (name, v) -> prefs.put(name, v) }
         }
         return values.size
+    }
+
+    private fun MutablePreferences.put(name: String, v: Any) {
+        when (v) {
+            is Boolean -> this[booleanPreferencesKey(name)] = v
+            is Int -> this[intPreferencesKey(name)] = v
+            is Long -> this[longPreferencesKey(name)] = v
+            is Float -> this[floatPreferencesKey(name)] = v
+            is Double -> this[doublePreferencesKey(name)] = v
+            is String -> this[stringPreferencesKey(name)] = v
+            is Set<*> -> this[stringSetPreferencesKey(name)] = v.map { it as String }.toSet()
+        }
     }
 }
