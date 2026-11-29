@@ -59,6 +59,10 @@ import com.hebrewcal.data.SpecialReadings
 import com.hebrewcal.data.TableTexts
 import com.hebrewcal.data.Tefillot
 import com.hebrewcal.ui.reader.TextReaderActivity
+import com.hebrewcal.ui.share.ShareCardSheet
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 
 /**
  * Bottom sheet for one selected day: the two dates, holiday / fast / parsha / omer
@@ -94,6 +98,16 @@ fun DaySheet(
     fun openHavdalah() = onOpen(TextReaderActivity.havdalahIntent(ctx, prefs.nusach, prefs.language))
 
     var showCompass by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
+
+    if (showShare) {
+        ShareCardSheet(
+            from = d.date,
+            prefs = prefs,
+            onOpenShulTimes = { onOpen(SettingsActivity.newRouteIntent(ctx, "shul_times")) },
+            onDismiss = { showShare = false }
+        )
+    }
 
     if (showCompass && d.hasLocation) {
         MizrachCompassDialog(
@@ -144,34 +158,50 @@ fun DaySheet(
                     )
                 }
 
-                // Shabbat & Chag Highlight Banner
+                // Shabbat & Chag Highlight Banner; its line carries the share icon when there is one.
+                var shareShown = false
                 d.shabbatTimes?.let { st ->
                     if (st.isErevShabbat || st.isErevYomTov) {
                         st.candleLighting?.let { cl ->
                             val clStr = timeFormat.format(cl)
-                            Text(
-                                ShabbatTimes.candles(hebrew, st.fromExistingFlame) + " " + ShabbatTimes.formatCandleLighting(hebrew, clStr),
-                                color = ACTIVE_GOLD,
-                                fontSize = 15.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                modifier = Modifier.padding(top = 6.dp)
-                            )
+                            shareShown = true
+                            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    ShabbatTimes.candles(hebrew, st.fromExistingFlame) + " " + ShabbatTimes.formatCandleLighting(hebrew, clStr),
+                                    color = ACTIVE_GOLD,
+                                    fontSize = 15.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                ShareIcon(hebrew) { showShare = true }
+                            }
                         }
                     } else if (st.isShabbat || st.isYomTov) {
                         st.havdalah?.let { hav ->
                             val havStr = timeFormat.format(hav)
                             val rtStr = st.havdalahRt?.let { timeFormat.format(it) }
-                            Text(
-                                "🍷 " + ShabbatTimes.formatHavdalah(hebrew, havStr, rtStr) + "  ›",
-                                color = ACTIVE_GOLD,
-                                fontSize = 15.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                modifier = Modifier.padding(top = 6.dp).clickable { openHavdalah() }
-                            )
+                            shareShown = true
+                            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "🍷 " + ShabbatTimes.formatHavdalah(hebrew, havStr, rtStr) + "  ›",
+                                    color = ACTIVE_GOLD,
+                                    fontSize = 15.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    modifier = Modifier.weight(1f, fill = false).clickable { openHavdalah() }
+                                )
+                                ShareIcon(hebrew) { showShare = true }
+                            }
                         }
                     } else {
                         // Regular weekday — no Shabbat/Chag banner
                     }
+                }
+                if (!shareShown) {
+                    Text(
+                        (if (hebrew) "שיתוף זמני שבת" else "Share Shabbat times") + "  ›",
+                        color = ACTIVE_GOLD, fontSize = 14.sp,
+                        modifier = Modifier.padding(top = 4.dp).clickable { showShare = true }.padding(vertical = 4.dp)
+                    )
                 }
 
                 // Celestial Arc & Shaot Zmaniyot card
@@ -329,6 +359,18 @@ fun DaySheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ShareIcon(hebrew: Boolean, onClick: () -> Unit) {
+    androidx.compose.material3.IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+        androidx.compose.material3.Icon(
+            Icons.Default.Share,
+            contentDescription = if (hebrew) "שיתוף זמני שבת" else "Share Shabbat times",
+            tint = ACTIVE_GOLD,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 

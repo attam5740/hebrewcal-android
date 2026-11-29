@@ -135,6 +135,17 @@
                 android:resource="@xml/calendar_month_widget_info" />
         </receiver>
 
+        <!-- Shared Shabbat card images, written to cache/share/ -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.hebrewcal.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+
         <!-- Offline text downloads; network policy enforced by the system JobScheduler. -->
         <service
             android:name=".service.TextPrefetchJobService"

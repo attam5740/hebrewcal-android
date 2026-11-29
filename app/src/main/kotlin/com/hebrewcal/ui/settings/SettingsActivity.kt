@@ -40,11 +40,16 @@ class SettingsActivity : ComponentActivity() {
                 // Opened from the day sheet with a Hebrew date: land on a new, pre-filled editor.
                 var initialHebrew by remember { mutableStateOf(hebrewFromIntent(intent)) }
                 var handedOff by rememberSaveable { mutableStateOf(false) }
+                // Opened on a given screen (the share sheet's "Edit shul times").
+                val startRoute = remember { intent?.getStringExtra(EXTRA_START_ROUTE) }
                 LaunchedEffect(Unit) {
                     if (initialHebrew != null && !handedOff) {
                         handedOff = true
                         navController.navigate("personal_dates")
                         navController.navigate("personal_edit/new")
+                    } else if (startRoute != null && !handedOff) {
+                        handedOff = true
+                        navController.navigate(startRoute)
                     }
                 }
                 NavHost(navController = navController, startDestination = "settings") {
@@ -114,6 +119,11 @@ class SettingsActivity : ComponentActivity() {
         private const val EXTRA_YEAR = "personal_hebrew_year"
         private const val EXTRA_MONTH = "personal_hebrew_month"
         private const val EXTRA_DAY = "personal_hebrew_day"
+        private const val EXTRA_START_ROUTE = "start_route"
+
+        /** An intent opening Settings on [route] (e.g. "shul_times"); Back returns to the main settings. */
+        fun newRouteIntent(context: Context, route: String): Intent =
+            Intent(context, SettingsActivity::class.java).putExtra(EXTRA_START_ROUTE, route)
 
         /** An intent opening the new-personal-date editor pre-filled with [day] (KosherJava month numbering). */
         fun newPersonalDateIntent(context: Context, day: HebrewDay): Intent =
