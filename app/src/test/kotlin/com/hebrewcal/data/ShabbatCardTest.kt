@@ -41,6 +41,7 @@ class ShabbatCardTest {
         assertEquals("Fri Dec 11 – Shabbat Dec 12, 2026 · 2 Teves 5787", c.dayDates)
         assertEquals("New York City", c.city)
         assertEquals("Shabbat Shalom!", c.closing)
+        assertEquals("The night of Fri Dec 11 is already 2 Teves", "2 Teves 5787", c.eves[0].hebrewDate)
     }
 
     @Test
@@ -122,7 +123,7 @@ class ShabbatCardTest {
         val note = c.notes.single { it.contains("Mevarchim") }
         assertTrue(note, note.contains("Molad Teves"))
         assertTrue(note, note.contains("Thu Dec 10") && note.contains("Fri Dec 11"))
-        assertTrue(note, note.contains("4 chalakim"))
+        assertTrue(note, note.contains("4 chalakim (Jerusalem)"))
         assertFalse(card(d(2026, 12, 8)).notes.any { it.contains("Mevarchim") })
     }
 
@@ -131,6 +132,15 @@ class ShabbatCardTest {
         val c = card(d(2026, 12, 15))
         assertTrue(c.notes.toString(), c.notes.any { it.contains("Asara B'Tevet") && it.contains("Sun Dec 20") })
         assertFalse(card(d(2026, 12, 8)).notes.any { it.contains("Fast") })
+    }
+
+    @Test
+    fun hebrewCardInTwelveHourModeHasNoAmPm() {
+        val prefs = prefsNy.copy(zmanimTimeFormat = ZmanimTimeFormat.TWELVE_HOUR,
+            shulTimes = listOf(ShulLine("1", "שחרית", ShulDay.DAY, time = "09:00")))
+        val text = ShabbatCardText.format(card(d(2026, 12, 1), prefs, he))   // Mevarchim week: molad line too
+        assertFalse(text, text.contains("AM") || text.contains("PM"))
+        assertTrue(text, text.contains("שעון ירושלים"))
     }
 
     @Test

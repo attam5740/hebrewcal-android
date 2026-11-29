@@ -27,7 +27,9 @@ data class CardOptions(
 /** One evening of candle lighting: [name] is what begins that night ("Shabbat", "Pesach II"). */
 data class Eve(
     val name: String,
+    /** The civil date of the evening (the day before the holy day). */
     val gregorian: String,
+    /** The Hebrew date of the night, which is already the holy day's date (6 Cheshvan for Fri Oct 16, 2026). */
     val hebrewDate: String,
     val candleLighting: String,
     val sunset: String,
@@ -98,8 +100,10 @@ object ShabbatCard {
         val last = days.last()
         val zoneId = zone.toZoneId()
         fun noon(d: LocalDate): Date = Date.from(d.atTime(12, 0).atZone(zoneId).toInstant())
+        // The card's language is chosen on the share sheet, so a Hebrew card never shows "AM"/"PM".
+        val timeLocale = if (he) Locale("iw") else locale
         val timeFormat = SimpleDateFormat(
-            if (prefs.zmanimTimeFormat == ZmanimTimeFormat.TWELVE_HOUR) "h:mm a" else "HH:mm", locale
+            if (prefs.zmanimTimeFormat == ZmanimTimeFormat.TWELVE_HOUR) "h:mm a" else "HH:mm", timeLocale
         ).apply { timeZone = zone }
         fun fmt(d: Date?): String = d?.let { iso(timeFormat.format(it), he) } ?: DASH
         val geo = GeoLocation("Card", lat, lng, 0.0, zone)
@@ -114,7 +118,7 @@ object ShabbatCard {
             Eve(
                 name = dayName(day, israel, he),
                 gregorian = gregorian(eve, he),
-                hebrewDate = hebrewDate(jcal(eve, israel), hebrewFormatter, he),
+                hebrewDate = hebrewDate(jcal(day, israel), hebrewFormatter, he),
                 candleLighting = fmt(shabbat(eve).candleLighting),
                 sunset = fmt(sun(eve).sunset),
                 notBefore = holy(eve, israel) && eve.dayOfWeek != DayOfWeek.FRIDAY
@@ -148,7 +152,7 @@ object ShabbatCard {
 
         val notes = listOfNotNull(
             fastNote(last, israel, lat, lng, zone, he, ::fmt),
-            mevarchimNote(days, israel, prefs.zmanimTimeFormat, he, locale),
+            mevarchimNote(days, israel, prefs.zmanimTimeFormat, he, timeLocale),
             clockNote(first.minusDays(1), zoneId, he)
         )
 
@@ -389,8 +393,8 @@ object ShabbatCard {
         val time = iso(java.time.format.DateTimeFormatter.ofPattern(pattern, locale).format(clock), he)
         val chalakim = molad.moladChalakim
         val rc = roshChodesh.joinToString(if (he) " ו" else " & ") { gregorian(it, he) }
-        return if (he) "🌙 שבת מברכים · מולד $monthName: ${weekday(moladDay, true)} $time ו-$chalakim חלקים · ראש חודש: $rc"
-        else "🌙 Shabbat Mevarchim · Molad $monthName: ${weekday(moladDay, false)} $time and $chalakim chalakim · Rosh Chodesh: $rc"
+        return if (he) "🌙 שבת מברכים · מולד $monthName: ${weekday(moladDay, true)} $time ו-$chalakim חלקים (שעון ירושלים) · ראש חודש: $rc"
+        else "🌙 Shabbat Mevarchim · Molad $monthName: ${weekday(moladDay, false)} $time and $chalakim chalakim (Jerusalem) · Rosh Chodesh: $rc"
     }
 
     /** A warning when the zone's offset changes in the week from [eve]. */
