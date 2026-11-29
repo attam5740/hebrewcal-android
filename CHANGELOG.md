@@ -7,6 +7,18 @@ which is what F-Droid shows.
 ## Unreleased
 
 ### Added
+- **Shabbat share card**: from the day sheet, a share icon on the candle-lighting or Havdalah line
+  (or a "Share Shabbat times" link on other days) makes a card of the coming Shabbat for your city:
+  parsha, both dates, candle lighting and sunset for each eve (one block per eve on a Yom Tov run,
+  "not before" on second nights), the morning zmanim you chose, Havdalah and Rabbeinu Tam, your
+  shul's times, notes for a fast in the coming week, Shabbat Mevarchim (molad, Jerusalem clock) and
+  a clock change, and a footer naming the candle offset and Havdalah opinion. Send it as an image
+  (1080x1350 PNG), as text, or both; in English or Hebrew; in a Night or Print look, or print it.
+  An optional "via Hebrew Calendar" credit. Nothing is uploaded; it is made on the phone.
+- **Shul times**: Settings -> Shul times holds a list, each entry a fixed time or a rule (sunset,
+  candle lighting, Havdalah or sunrise, plus or minus minutes) on the eve or the day. Rules are
+  recalculated every week, and the list is kept in the settings backup.
+- **Hebrew city names**: the built-in cities have Hebrew names.
 - **Special-day readings**: on a day with a Torah reading of its own (Rosh Chodesh, Chanukah, the
   fast days, Purim and every Yom Tov day, in the Diaspora and in Israel) the day sheet shows a
   "Today's reading" row above the Parsha row. The Parsha pick opens that reading, with its aliyot
