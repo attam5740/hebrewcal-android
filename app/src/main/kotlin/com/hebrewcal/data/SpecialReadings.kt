@@ -99,13 +99,18 @@ object SpecialReadings {
         val nameEn = chanukahLabel(n, false)
         val nameHe = chanukahLabel(n, true)
         val nasi = chanukahNasi(n)
+        val s = 6 * n + 6
         val torah = if (cal.isRoshChodesh) {
             // Rosh Chodesh Tevet: three aliyot of Rosh Chodesh, the fourth the day's Chanukah nasi.
-            val s = 6 * n + 6
-            read("Numbers", "28:1-15, 7:$s-${s + 5}", ref = "Numbers.28.1-15",
+            read("Numbers", "28:1-15, 7:$s-${s + 5}",
                 aliyot = al("Numbers", "28:1-28:5", "28:6-28:10", "28:11-28:15", "7:$s-7:${s + 5}"))
         } else chanukahWeekday(n)
-        return Entry(day(nameEn, nameHe, torah = torah), shabbatMaftir = nasi)
+        // Shabbat Rosh Chodesh Chanukah: Rosh Chodesh is the seventh portion, Chanukah the maftir. Both
+        // ride in the one maftir slot, Rosh Chodesh first.
+        val shabbatMaftir = if (cal.isRoshChodesh)
+            read("Numbers", "28:9-15, 7:$s-${s + 5}", aliyot = al("Numbers", "28:9-28:15", "7:$s-7:${s + 5}"))
+        else nasi
+        return Entry(day(nameEn, nameHe, torah = torah), shabbatMaftir = shabbatMaftir)
     }
 
     /** The maftir on Shabbat Chanukah: the day's nasi (day 1 from the start, day 8 to the menorah). */
@@ -145,13 +150,13 @@ object SpecialReadings {
                 torah = read("Exodus", "12:21-51", aliyot = al("Exodus",
                     "12:21-12:24", "12:25-12:28", "12:29-12:36", "12:37-12:42", "12:43-12:51")),
                 maftir = read("Numbers", "28:16-25"),
-                haftarah = if (edot) read("Joshua", "5:2-6:1, 6:27", ref = "Joshua.5.2-6.1")
-                           else read("Joshua", "3:5-7, 5:2-6:1, 6:27", ref = "Joshua.5.2-6.1"),
+                haftarah = if (edot) read("Joshua", "5:2-6:1, 6:27")
+                           else read("Joshua", "3:5-7, 5:2-6:1, 6:27"),
                 megillah = megillah)
             16 -> day("Pesach II", "פסח ב׳",
                 torah = LEVITICUS_23,
                 maftir = read("Numbers", "28:16-25"),
-                haftarah = read("II Kings", "23:1-9, 21-25", ref = "II Kings.23.1-25"),
+                haftarah = read("II Kings", "23:1-9, 21-25"),
                 megillah = megillah)
             21 -> day("Pesach VII", "שביעי של פסח",
                 torah = read("Exodus", "13:17-15:26", aliyot = al("Exodus",
@@ -190,7 +195,7 @@ object SpecialReadings {
             torah = read("Exodus", "19:1-20:23", aliyot = al("Exodus",
                 "19:1-19:6", "19:7-19:13", "19:14-19:19", "19:20-20:14", "20:15-20:23")),
             maftir = maftir,
-            haftarah = read("Ezekiel", "1:1-28, 3:12", ref = "Ezekiel.1.1-28"),
+            haftarah = read("Ezekiel", "1:1-28, 3:12"),
             megillah = if (cal.inIsrael) RUTH else null)
         else day("Shavuot II", "שבועות ב׳",
             torah = DEUTERONOMY_16,
@@ -262,7 +267,7 @@ object SpecialReadings {
 
     /** Simchat Torah: the Diaspora's 23 Tishrei, Israel's Shemini Atzeret. */
     private fun simchatTorah() = Entry(day("Simchat Torah", "שמחת תורה",
-        torah = read("Deuteronomy", "33:1-34:12", aliyot = al("Deuteronomy",
+        torah = readAll(listOf("Deuteronomy" to "33:1-34:12", "Genesis" to "1:1-2:3"), aliyot = al("Deuteronomy",
             "33:1-33:7", "33:8-33:12", "33:13-33:17", "33:18-33:21", "33:22-33:26", "33:27-34:12") +
             al("Genesis", "1:1-2:3")),
         maftir = SHEMINI_MAFTIR,
@@ -272,7 +277,7 @@ object SpecialReadings {
 
     private val ROSH_CHODESH = read("Numbers", "28:1-15",
         aliyot = al("Numbers", "28:1-28:3", "28:3-28:5", "28:6-28:10", "28:11-28:15"))
-    private val FAST = read("Exodus", "32:11-14, 34:1-10", ref = "Exodus.32.11-34.10",
+    private val FAST = read("Exodus", "32:11-14, 34:1-10",
         aliyot = al("Exodus", "32:11-32:14", "34:1-34:3", "34:4-34:10"))
     private val LEVITICUS_23 = read("Leviticus", "22:26-23:44", aliyot = al("Leviticus",
         "22:26-23:3", "23:4-23:14", "23:15-23:22", "23:23-23:32", "23:33-23:44"))
@@ -280,17 +285,14 @@ object SpecialReadings {
         "15:19-15:23", "16:1-16:3", "16:4-16:8", "16:9-16:12", "16:13-16:17"))
     private val SHEMINI_MAFTIR = read("Numbers", "29:35-30:1")
 
-    private val PESACH_CHM_MAFTIR = "Numbers 28:19-28:25"
-    private val PESACH_CHM_LEVITICUS = read("Leviticus", "22:26-23:44",
-        aliyot = al("Leviticus", "22:26-23:8", "23:9-23:14", "23:15-23:44") + PESACH_CHM_MAFTIR)
-    private val PESACH_CHM_13 = read("Exodus", "13:1-16",
-        aliyot = al("Exodus", "13:1-13:4", "13:5-13:10", "13:11-13:16") + PESACH_CHM_MAFTIR)
-    private val PESACH_CHM_22 = read("Exodus", "22:24-23:19",
-        aliyot = al("Exodus", "22:24-22:26", "22:27-23:5", "23:6-23:19") + PESACH_CHM_MAFTIR)
-    private val PESACH_CHM_34 = read("Exodus", "34:1-26",
-        aliyot = al("Exodus", "34:1-34:10", "34:11-34:17", "34:18-34:26") + PESACH_CHM_MAFTIR)
-    private val PESACH_CHM_9 = read("Numbers", "9:1-14",
-        aliyot = al("Numbers", "9:1-9:5", "9:6-9:8", "9:9-9:14") + PESACH_CHM_MAFTIR)
+    /** A weekday of Chol HaMoed Pesach: the day's portion in three aliyot, the fourth Numbers 28:19-25. */
+    private fun pesachChm(book: String, spans: String, vararg aliyot: String) =
+        readAll(listOf(book to spans, "Numbers" to "28:19-25"), aliyot = al(book, *aliyot) + "Numbers 28:19-28:25")
+    private val PESACH_CHM_LEVITICUS = pesachChm("Leviticus", "22:26-23:44", "22:26-23:8", "23:9-23:14", "23:15-23:44")
+    private val PESACH_CHM_13 = pesachChm("Exodus", "13:1-16", "13:1-13:4", "13:5-13:10", "13:11-13:16")
+    private val PESACH_CHM_22 = pesachChm("Exodus", "22:24-23:19", "22:24-22:26", "22:27-23:5", "23:6-23:19")
+    private val PESACH_CHM_34 = pesachChm("Exodus", "34:1-26", "34:1-34:10", "34:11-34:17", "34:18-34:26")
+    private val PESACH_CHM_9 = pesachChm("Numbers", "9:1-14", "9:1-9:5", "9:6-9:8", "9:9-9:14")
 
     private val ESTHER = SpecialReading("Esther", labelEn = "Megillat Esther", labelHe = "מגילת אסתר")
     private val SONG_OF_SONGS = SpecialReading("Song of Songs", labelEn = "Shir HaShirim", labelHe = "שיר השירים")
@@ -307,25 +309,39 @@ object SpecialReadings {
     /** Aliyot in the feed's form: al("Numbers", "28:1-28:3") -> "Numbers 28:1-28:3". */
     private fun al(book: String, vararg spans: String) = spans.map { "$book $it" }
 
+    /** A reading of [book] at [spans]: "4:25-40", "7:54-8:4", or several in reading order: "23:1-9, 21-25". */
+    private fun read(book: String, spans: String, aliyot: List<String> = emptyList()) =
+        readAll(listOf(book to spans), aliyot)
+
     /**
-     * A reading of [book] at [spans] ("4:25-40", "7:54-8:4", or several: "23:1-9, 21-25"). The dotted
-     * [ref] is derived from a single span; a multi-span reading names the window it opens on.
+     * A reading of one or more (book, spans) parts in reading order. A reading that is not one contiguous
+     * range carries every span as its own dotted ref, joined with [Tefillot.REF_SEPARATOR], so the window
+     * holds exactly what is read: "Exodus.32.11-14||Exodus.34.1-10".
      */
-    private fun read(book: String, spans: String, ref: String? = null, aliyot: List<String> = emptyList()) =
+    private fun readAll(parts: List<Pair<String, String>>, aliyot: List<String> = emptyList()) =
         SpecialReading(
-            ref = ref ?: dotted(book, spans),
+            ref = parts.flatMap { (book, spans) -> dottedSpans(book, spans) }.joinToString(Tefillot.REF_SEPARATOR),
             aliyot = aliyot,
-            labelEn = "$book $spans",
-            labelHe = "${HEBREW_BOOKS.getValue(book)} " + Regex("\\d+").replace(spans) { hebrewNumber(it.value.toInt()) }
+            labelEn = parts.joinToString("; ") { (book, spans) -> "$book $spans" },
+            labelHe = parts.joinToString("; ") { (book, spans) ->
+                "${HEBREW_BOOKS.getValue(book)} " + Regex("\\d+").replace(spans) { hebrewNumber(it.value.toInt()) }
+            }
         )
 
-    /** "28:1-15" -> "Numbers.28.1-15"; "7:54-8:4" -> "Numbers.7.54-8.4". */
-    private fun dotted(book: String, span: String): String {
-        require(',' !in span) { "multi-span reading needs an explicit ref: $span" }
-        val (from, to) = span.split('-')
-        val (c, v) = from.split(':')
-        val end = if (':' in to) to.replace(':', '.') else to
-        return "$book.$c.$v-$end"
+    /**
+     * "28:1-15" -> ["Numbers.28.1-15"]; "7:54-8:4" -> ["Numbers.7.54-8.4"]; "23:1-9, 21-25" ->
+     * ["II Kings.23.1-9", "II Kings.23.21-25"] (a span without a chapter continues the previous one's).
+     */
+    private fun dottedSpans(book: String, spans: String): List<String> {
+        var chapter = ""
+        return spans.split(',').map { it.trim() }.map { span ->
+            val from = span.substringBefore('-')
+            val to = span.substringAfter('-', "")
+            val start = if (':' in from) from.replace(':', '.') else "$chapter.$from"
+            chapter = start.substringBefore('.')
+            if (':' in to) chapter = to.substringBefore(':')
+            "$book.$start" + if (to.isEmpty()) "" else "-" + to.replace(':', '.')
+        }
     }
 
     private fun isShabbat(cal: JewishCalendar, dayOfMonth: Int): Boolean =

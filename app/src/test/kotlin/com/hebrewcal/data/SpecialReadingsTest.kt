@@ -60,11 +60,11 @@ class SpecialReadingsTest {
     @Test fun roshChodeshTevetInsideChanukahIsRoshChodeshPlusChanukah() {
         val r = on(2026, 12, 10)!!                                            // 30 Kislev 5787 = Chanukah 6
         assertEquals(chanukahLabel(6, false), r.nameEn)
-        assertEquals("Numbers.28.1-15", r.torah!!.ref); assertEquals(4, r.torah!!.aliyot.size)
+        assertEquals("Numbers.28.1-15||Numbers.7.42-47", r.torah!!.ref); assertEquals(4, r.torah!!.aliyot.size)
         assertEquals(listOf("Numbers 28:1-28:5", "Numbers 28:6-28:10", "Numbers 28:11-28:15", "Numbers 7:42-7:47"),
             r.torah!!.aliyot)
         val r7 = on(2026, 12, 11)!!                                           // 1 Tevet = Chanukah 7
-        assertEquals("Numbers.28.1-15", r7.torah!!.ref)
+        assertEquals("Numbers.28.1-15||Numbers.7.48-53", r7.torah!!.ref)
         assertEquals("Numbers 7:48-7:53", r7.torah!!.aliyot.last())
     }
 
@@ -85,6 +85,21 @@ class SpecialReadingsTest {
         val r = on(2026, 12, 7)!!                                             // 27 Kislev 5787 = Chanukah 3
         assertEquals("Numbers.7.24-35", r.torah!!.ref)
         assertEquals(listOf("Numbers 7:24-7:26", "Numbers 7:27-7:29", "Numbers 7:30-7:35"), r.torah!!.aliyot)
+        // 5786: days 2, 4 and 5 (Hebcal).
+        assertEquals(listOf("Numbers 7:18-7:20", "Numbers 7:21-7:23", "Numbers 7:24-7:29"), on(2025, 12, 16)!!.torah!!.aliyot)
+        assertEquals("Numbers.7.18-29", on(2025, 12, 16)!!.torah!!.ref)
+        assertEquals(listOf("Numbers 7:30-7:32", "Numbers 7:33-7:35", "Numbers 7:36-7:41"), on(2025, 12, 18)!!.torah!!.aliyot)
+        assertEquals(listOf("Numbers 7:36-7:38", "Numbers 7:39-7:41", "Numbers 7:42-7:47"), on(2025, 12, 19)!!.torah!!.aliyot)
+    }
+
+    @Test fun aTwentyNineDayKislevHasOneRoshChodeshDay() {
+        // 5790: Kislev has 29 days, so 1 Tevet (Friday 2029-12-07) is Chanukah 6 and the only Rosh Chodesh day.
+        assertEquals("Numbers.7.36-47", on(2029, 12, 6)!!.torah!!.ref)             // 29 Kislev = day 5
+        val r = on(2029, 12, 7)!!
+        assertEquals(chanukahLabel(6, false), r.nameEn)
+        assertEquals("Numbers.28.1-15||Numbers.7.42-47", r.torah!!.ref)
+        assertEquals("Numbers 7:42-7:47", r.torah!!.aliyot.last())
+        assertEquals("Numbers.7.48-53", on(2029, 12, 8)!!.maftir!!.ref)            // 2 Tevet, Shabbat, day 7
     }
 
     @Test fun shabbatChanukahIsMaftirOnly() {
@@ -94,7 +109,10 @@ class SpecialReadingsTest {
         assertEquals("Numbers.7.1-17", on(2026, 12, 5)!!.maftir!!.ref)        // 25 Kislev 5787, Shabbat
         val rc = on(2025, 12, 20)!!                                           // 30 Kislev 5786: Shabbat, RC, Chanukah 6
         assertNull(rc.torah)
-        assertEquals("Numbers.7.42-47", rc.maftir!!.ref)
+        // Rosh Chodesh is the seventh portion, Chanukah the maftir: both in the one maftir slot.
+        assertEquals("Numbers.28.9-15||Numbers.7.42-47", rc.maftir!!.ref)
+        assertEquals(listOf("Numbers 28:9-28:15", "Numbers 7:42-7:47"), rc.maftir!!.aliyot)
+        assertEquals("Numbers 28:9-15, 7:42-47", rc.maftir!!.labelEn)
     }
 
     // ---- fasts, Purim ----
@@ -102,6 +120,7 @@ class SpecialReadingsTest {
     @Test fun tenthOfTevet() {
         val r = on(2026, 12, 20)!!                                            // 10 Tevet 5787, Sunday
         assertEquals("Asara B'Tevet", r.nameEn)
+        assertEquals("Exodus.32.11-14||Exodus.34.1-10", r.torah!!.ref)
         assertEquals(listOf("Exodus 32:11-32:14", "Exodus 34:1-34:3", "Exodus 34:4-34:10"), r.torah!!.aliyot)
         assertNull(r.haftarah); assertNull(r.megillah); assertNull(r.maftir)
     }
@@ -144,7 +163,7 @@ class SpecialReadingsTest {
             assertEquals("Exodus.12.21-51", r.torah!!.ref)
             assertEquals(5, r.torah!!.aliyot.size)
             assertEquals("Numbers.28.16-25", r.maftir!!.ref)
-            assertEquals("Joshua.5.2-6.1", r.haftarah!!.ref)
+            assertEquals("Joshua.3.5-7||Joshua.5.2-6.1||Joshua.6.27", r.haftarah!!.ref)
             assertNull(r.megillah)
         }
     }
@@ -155,7 +174,7 @@ class SpecialReadingsTest {
         assertEquals("Leviticus.22.26-23.44", di.torah!!.ref)
         assertEquals(5, di.torah!!.aliyot.size)
         assertEquals("Numbers.28.16-25", di.maftir!!.ref)
-        assertEquals("II Kings.23.1-25", di.haftarah!!.ref)
+        assertEquals("II Kings.23.1-9||II Kings.23.21-25", di.haftarah!!.ref)
         val il = on(2027, 4, 23, israel = true)!!
         assertEquals("Chol HaMoed Pesach Day 1", il.nameEn)
         assertEquals(listOf("Leviticus 22:26-23:8", "Leviticus 23:9-23:14", "Leviticus 23:15-23:44", "Numbers 28:19-28:25"),
@@ -173,20 +192,20 @@ class SpecialReadingsTest {
 
     @Test fun cholHamoedPesachDiasporaShiftsAfterShabbat() {
         // Shabbat on 17 Nisan read Exodus 33:12-34:26, so the weekdays run Exodus 13, 22, Numbers 9.
-        assertEquals("Exodus.13.1-16", on(2027, 4, 25)!!.torah!!.ref)
-        assertEquals("Exodus.22.24-23.19", on(2027, 4, 26)!!.torah!!.ref)
-        assertEquals("Numbers.9.1-14", on(2027, 4, 27)!!.torah!!.ref)
+        assertEquals("Exodus.13.1-16||Numbers.28.19-25", on(2027, 4, 25)!!.torah!!.ref)
+        assertEquals("Exodus.22.24-23.19||Numbers.28.19-25", on(2027, 4, 26)!!.torah!!.ref)
+        assertEquals("Numbers.9.1-14||Numbers.28.19-25", on(2027, 4, 27)!!.torah!!.ref)
         assertEquals("Numbers 28:19-28:25", on(2027, 4, 25)!!.torah!!.aliyot.last())
         // 5785 has no Shabbat in Chol HaMoed: all four, Exodus 34 on 19 Nisan.
-        assertEquals("Exodus.34.1-26", on(2025, 4, 17)!!.torah!!.ref)
-        assertEquals("Numbers.9.1-14", on(2025, 4, 18)!!.torah!!.ref)
+        assertEquals("Exodus.34.1-26||Numbers.28.19-25", on(2025, 4, 17)!!.torah!!.ref)
+        assertEquals("Numbers.9.1-14||Numbers.28.19-25", on(2025, 4, 18)!!.torah!!.ref)
     }
 
     @Test fun cholHamoedPesachIsraelKeepsEachDaysReading() {
-        assertEquals("Exodus.22.24-23.19", on(2027, 4, 25, israel = true)!!.torah!!.ref)  // 18 Nisan
-        assertEquals("Exodus.34.1-26", on(2027, 4, 26, israel = true)!!.torah!!.ref)      // 19 Nisan
-        assertEquals("Numbers.9.1-14", on(2027, 4, 27, israel = true)!!.torah!!.ref)      // 20 Nisan
-        assertEquals("Exodus.13.1-16", on(2025, 4, 15, israel = true)!!.torah!!.ref)      // 17 Nisan 5785
+        assertEquals("Exodus.22.24-23.19||Numbers.28.19-25", on(2027, 4, 25, israel = true)!!.torah!!.ref)  // 18 Nisan
+        assertEquals("Exodus.34.1-26||Numbers.28.19-25", on(2027, 4, 26, israel = true)!!.torah!!.ref)      // 19 Nisan
+        assertEquals("Numbers.9.1-14||Numbers.28.19-25", on(2027, 4, 27, israel = true)!!.torah!!.ref)      // 20 Nisan
+        assertEquals("Exodus.13.1-16||Numbers.28.19-25", on(2025, 4, 15, israel = true)!!.torah!!.ref)      // 17 Nisan 5785
     }
 
     @Test fun pesachSeventhAndEighthDays() {
@@ -213,7 +232,7 @@ class SpecialReadingsTest {
         assertEquals("Shavuot I", d1.nameEn)
         assertEquals("Exodus.19.1-20.23", d1.torah!!.ref)
         assertEquals("Numbers.28.26-31", d1.maftir!!.ref)
-        assertEquals("Ezekiel.1.1-28", d1.haftarah!!.ref)
+        assertEquals("Ezekiel.1.1-28||Ezekiel.3.12", d1.haftarah!!.ref)
         assertNull(d1.megillah)
         val d2 = on(2027, 6, 12)!!                                            // Shabbat
         assertEquals("Shavuot II", d2.nameEn)
@@ -285,7 +304,7 @@ class SpecialReadingsTest {
 
         val st = on(2025, 10, 15)!!                                           // 23 Tishrei 5786
         assertEquals("Simchat Torah", st.nameEn)
-        assertEquals("Deuteronomy.33.1-34.12", st.torah!!.ref)
+        assertEquals("Deuteronomy.33.1-34.12||Genesis.1.1-2.3", st.torah!!.ref)
         assertEquals("Genesis 1:1-2:3", st.torah!!.aliyot.last())
         assertEquals(7, st.torah!!.aliyot.size)
         assertEquals("Numbers.29.35-30.1", st.maftir!!.ref)
@@ -308,6 +327,11 @@ class SpecialReadingsTest {
             di.torah!!.aliyot)
         assertEquals(listOf("Numbers 29:26-29:28", "Numbers 29:29-29:31", "Numbers 29:32-29:34", "Numbers 29:26-29:31"),
             on(2026, 10, 1)!!.torah!!.aliyot)                                 // 20 Tishrei
+        assertEquals(listOf("Numbers 29:20-29:22", "Numbers 29:23-29:25", "Numbers 29:26-29:28", "Numbers 29:20-29:25"),
+            on(2026, 9, 29)!!.torah!!.aliyot)                                 // 18 Tishrei
+        assertEquals("Numbers.29.20-28", on(2026, 9, 29)!!.torah!!.ref)
+        assertEquals(listOf("Numbers 29:23-29:25", "Numbers 29:26-29:28", "Numbers 29:29-29:31", "Numbers 29:23-29:28"),
+            on(2026, 9, 30)!!.torah!!.aliyot)                                 // 19 Tishrei
         assertEquals(List(4) { "Numbers 29:20-29:22" }, on(2026, 9, 28, israel = true)!!.torah!!.aliyot)
 
         val hr = on(2026, 10, 2)!!                                            // 21 Tishrei 5787
@@ -340,7 +364,7 @@ class SpecialReadingsTest {
         assertNull(r.torah); assertNull(r.megillah)
         val weekday = on(2025, 10, 14, israel = true)!!                       // 22 Tishrei 5786, Tuesday
         assertEquals("Simchat Torah", weekday.nameEn)
-        assertEquals("Deuteronomy.33.1-34.12", weekday.torah!!.ref)
+        assertEquals("Deuteronomy.33.1-34.12||Genesis.1.1-2.3", weekday.torah!!.ref)
         assertEquals("Joshua.1.1-18", weekday.haftarah!!.ref)
         assertNull(on(2025, 10, 15, israel = true))                           // 23 Tishrei: Isru Chag
     }
@@ -370,5 +394,53 @@ class SpecialReadingsTest {
             d = d.plusDays(1)
         }
         assertTrue(special > 1000)
+    }
+
+    /** (book, start chapter, start verse, end chapter, end verse) of a dotted ref part or an aliyah. */
+    private data class Span(val book: String, val c1: Int, val v1: Int, val c2: Int, val v2: Int) {
+        fun contains(o: Span) = book == o.book &&
+            (o.c1 > c1 || (o.c1 == c1 && o.v1 >= v1)) && (o.c2 < c2 || (o.c2 == c2 && o.v2 <= v2))
+    }
+    private fun dottedSpan(part: String): Span {
+        val book = part.substringBefore('.')
+        val r = AliyotPartitioner.parseRange("x " + part.substringAfter('.').replace('.', ':'))!!
+        return Span(book, r.startChapter, r.startVerse, r.endChapter, r.endVerse)
+    }
+    private fun aliyahSpan(a: String): Span {
+        val r = AliyotPartitioner.parseRange(a)!!
+        return Span(a.substringBeforeLast(' '), r.startChapter, r.startVerse, r.endChapter, r.endVerse)
+    }
+
+    /**
+     * Every ref part ("||"-joined) is exactly the run of consecutive aliyot it holds: they start at its
+     * start, end at its end, and touch every chapter in between, so the window shows nothing that is not
+     * read (no Exodus 33 on a fast day) and no aliyah falls outside it (Numbers 7 on Rosh Chodesh Tevet).
+     */
+    @Test fun everyRefWindowHoldsExactlyItsAliyot() {
+        var d = LocalDate.of(2020, 1, 1)
+        var checked = 0
+        while (d.isBefore(LocalDate.of(2040, 1, 1))) {
+            for (israel in listOf(false, true)) {
+                val r = SpecialReadings.forDate(d, israel, Nusach.ASHKENAZ) ?: continue
+                for (reading in listOfNotNull(r.torah, r.maftir).filter { it.aliyot.isNotEmpty() }) {
+                    val parts = reading.ref.split(Tefillot.REF_SEPARATOR).map(::dottedSpan)
+                    val aliyot = reading.aliyot.map(::aliyahSpan)
+                    var i = 0
+                    for (part in parts) {
+                        val held = mutableListOf<Span>()
+                        while (i < aliyot.size && part.contains(aliyot[i])) held += aliyot[i++]
+                        val msg = "$d israel=$israel ${reading.ref} ${reading.aliyot}"
+                        assertTrue(msg, held.isNotEmpty())
+                        assertTrue(msg, held.any { it.c1 == part.c1 && it.v1 == part.v1 })
+                        assertTrue(msg, held.any { it.c2 == part.c2 && it.v2 == part.v2 })
+                        for (ch in part.c1..part.c2) assertTrue("$msg chapter $ch", held.any { ch in it.c1..it.c2 })
+                    }
+                    assertEquals("$d ${reading.ref}: aliyot outside the window", aliyot.size, i)
+                    checked++
+                }
+            }
+            d = d.plusDays(1)
+        }
+        assertTrue(checked > 1000)
     }
 }
