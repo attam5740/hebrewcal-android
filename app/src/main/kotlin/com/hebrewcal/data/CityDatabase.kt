@@ -26,7 +26,7 @@ object CityDatabase {
         CityData("Baltimore",        "USA",           39.2904,  -76.6122, "בולטימור"),
         CityData("Boca Raton",       "USA",           26.3683,  -80.1289, "בוקה רטון"),
         CityData("Fort Lauderdale",  "USA",           26.1224,  -80.1373, "פורט לודרדייל"),
-        CityData("West Palm Beach",  "USA",           26.7153,  -80.0534, "ווסט פאלם ביץ'"),
+        CityData("West Palm Beach",  "USA",           26.7153,  -80.0534, "וסט פאלם ביץ'"),
         CityData("Houston",          "USA",           29.7604,  -95.3698, "יוסטון"),
         CityData("Dallas",           "USA",           32.7767,  -96.7970, "דאלאס"),
         CityData("Atlanta",          "USA",           33.7490,  -84.3880, "אטלנטה"),
@@ -81,7 +81,7 @@ object CityDatabase {
         CityData("Montreal",         "Canada",        45.5017,  -73.5673, "מונטריאול"),
         CityData("Vancouver",        "Canada",        49.2827, -123.1207, "ונקובר"),
         CityData("Ottawa",           "Canada",        45.4215,  -75.6919, "אוטווה"),
-        CityData("Winnipeg",         "Canada",        49.8951,  -97.1384, "וויניפג"),
+        CityData("Winnipeg",         "Canada",        49.8951,  -97.1384, "ויניפג"),
 
         // United Kingdom
         CityData("London",           "UK",            51.5074,   -0.1278, "לונדון"),
@@ -114,13 +114,13 @@ object CityDatabase {
         CityData("Krakow",           "Poland",        50.0647,   19.9450, "קרקוב"),
         CityData("Kiev",             "Ukraine",       50.4501,   30.5234, "קייב"),
         CityData("Odessa",           "Ukraine",       46.4825,   30.7233, "אודסה"),
-        CityData("Moscow",           "Russia",        55.7558,   37.6173, "מוסקווה"),
+        CityData("Moscow",           "Russia",        55.7558,   37.6173, "מוסקבה"),
         CityData("St. Petersburg",   "Russia",        59.9343,   30.3351, "סנקט פטרבורג"),
 
         // Latin America
         CityData("Buenos Aires",     "Argentina",    -34.6037,  -58.3816, "בואנוס איירס"),
         CityData("Sao Paulo",        "Brazil",       -23.5505,  -46.6333, "סאו פאולו"),
-        CityData("Rio de Janeiro",   "Brazil",       -22.9068,  -43.1729, "ריו דה ז'נרו"),
+        CityData("Rio de Janeiro",   "Brazil",       -22.9068,  -43.1729, "ריו דה ז'ניירו"),
         CityData("Mexico City",      "Mexico",        19.4326,  -99.1332, "מקסיקו סיטי"),
         CityData("Guadalajara",      "Mexico",        20.6597, -103.3496, "גוואדלחרה"),
         CityData("Montevideo",       "Uruguay",      -34.9011,  -56.1645, "מונטווידאו"),
