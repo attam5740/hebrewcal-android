@@ -4,6 +4,11 @@ All notable changes to Hebrew Calendar are listed here, newest first.
 Version codes match `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`,
 which is what F-Droid shows.
 
+## 1.29 (version code 36)
+
+### Fixed
+- A settings file shared from WhatsApp or another chat app now lists Hebrew Calendar among the apps, opening the import preview. A file that is not settings is told so.
+
 ## 1.28 (version code 35)
 
 ### Added

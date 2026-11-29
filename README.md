@@ -165,10 +165,10 @@ F-Droid builds every tag from source and compares it with the APK on the GitHub 
 4. It is a **release** build of a clean checkout of that tag, signed with the release key.
 
 ```bash
-git worktree add /tmp/hebrewcal-release v1.28 && cd /tmp/hebrewcal-release
+git worktree add /tmp/hebrewcal-release v1.29 && cd /tmp/hebrewcal-release
 ./gradlew assembleRelease
-scripts/release.sh app/build/outputs/apk/release/app-release-unsigned.apk 1.28
-gh release create v1.28 dist/Hebrew-Calendar-v1.28.apk --title v1.28
+scripts/release.sh app/build/outputs/apk/release/app-release-unsigned.apk 1.29
+gh release create v1.29 dist/Hebrew-Calendar-v1.29.apk --title v1.29
 ```
 
 `scripts/release.sh` refuses debug builds and checks the signing certificate. The keystore and

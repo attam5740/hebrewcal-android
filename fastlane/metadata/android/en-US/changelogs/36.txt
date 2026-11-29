@@ -1,0 +1,1 @@
+Fixed: a settings file shared from WhatsApp or another chat app now offers Hebrew Calendar in the share list, opening the import preview. (1.28: share your settings by QR code or file; one Siddur section for the day sheet, notification and widget.)
