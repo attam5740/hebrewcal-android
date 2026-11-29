@@ -69,9 +69,10 @@ object PrayerWindows {
         PrayerButton.BIRCHOT_HASHACHAR, PrayerButton.SHEMA_AL_HAMITA
     )
 
-    /** The windows the notification shows: at most [MAX_SHOWN], in [PRIORITY] order. */
+    /** The windows the notification shows: the [MAX_SHOWN] most important by [PRIORITY], in day order. */
     fun shown(active: List<Window>): List<Window> =
         active.sortedBy { PRIORITY.indexOf(it.button).let { i -> if (i < 0) PRIORITY.size else i } }.take(MAX_SHOWN)
+            .sortedBy { it.button.ordinal }
 
     data class Window(
         val button: PrayerButton, val start: Date, val end: Date,

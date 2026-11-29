@@ -347,12 +347,14 @@ class PrayerWindowsTest {
     }
 
     @Test
-    fun fewerThanThreeAreAllShownInPriorityOrder() {
-        assertEquals(listOf(SHACHARIT, BIRCHOT_HASHACHAR),
+    fun shownArePickedByPriorityButListedInDayOrder() {
+        // Weekday morning reads "Birchot HaShachar · Shacharit".
+        assertEquals(listOf(BIRCHOT_HASHACHAR, SHACHARIT),
             PrayerWindows.shown(listOf(w(BIRCHOT_HASHACHAR), w(SHACHARIT))).map { it.button })
         assertEquals(listOf(HAVDALAH, ARVIT, SHEMA_AL_HAMITA),
             PrayerWindows.shown(listOf(w(ARVIT), w(SHEMA_AL_HAMITA), w(HAVDALAH))).map { it.button })
-        assertEquals(listOf(KIDDUSH, SHACHARIT, MINCHA),
+        // Birchot HaShachar loses on priority; the rest are in day order.
+        assertEquals(listOf(SHACHARIT, MINCHA, KIDDUSH),
             PrayerWindows.shown(listOf(w(SHACHARIT), w(MINCHA), w(KIDDUSH), w(BIRCHOT_HASHACHAR))).map { it.button })
         assertTrue(PrayerWindows.shown(emptyList()).isEmpty())
     }
