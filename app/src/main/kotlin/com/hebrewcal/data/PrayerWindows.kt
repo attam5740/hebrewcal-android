@@ -42,7 +42,9 @@ enum class ServiceDay { WEEKDAY, EREV_SHABBAT, SHABBAT }
  * - Kriat Shema al HaMita: tzet hakochavim until the next alot hashachar
  * - Kiddush: the evening Kiddush from candle lighting (nightfall, when the eve is itself
  *   Shabbat or Yom Tov) until three hours after tzet; the day Kiddush from three hours after
- *   sunrise until mincha gedola. None for Yom Kippur.
+ *   sunrise until mincha gedola. None for Yom Kippur. When the night or day is both Shabbat
+ *   and Yom Tov the Yom Tov text is used (it carries the Shabbat inserts); a Rosh Hashanah
+ *   night has its own.
  * The three services use the widest times halacha allows, after the fact included:
  * - Shacharit: alot hashachar until chatzot
  * - Mincha: mincha gedola until tzet hakochavim
@@ -171,7 +173,11 @@ object PrayerWindows {
             val opens = shabbat.candleLighting ?: if (holyToday) tzetToday else sunset
             if (opens != null) out += Window(
                 PrayerButton.KIDDUSH, opens, Date(tzetToday.time + KIDDUSH_SPAN_MS),
-                kiddushKind = if (friday) TableText.KIDDUSH_EVENING else TableText.KIDDUSH_YOM_TOV_EVENING
+                kiddushKind = when {
+                    tomorrowJcal.yomTovIndex == JewishCalendar.ROSH_HASHANA -> TableText.KIDDUSH_ROSH_HASHANAH_EVENING
+                    tomorrowJcal.isYomTovAssurBemelacha -> TableText.KIDDUSH_YOM_TOV_EVENING
+                    else -> TableText.KIDDUSH_EVENING
+                }
             )
         }
         val sunrise = today.sunrise
@@ -179,7 +185,7 @@ object PrayerWindows {
             sunrise != null && minchaGedola != null && sunrise.time + KIDDUSH_SPAN_MS < minchaGedola.time
         ) out += Window(
             PrayerButton.KIDDUSH, Date(sunrise.time + KIDDUSH_SPAN_MS), minchaGedola,
-            kiddushKind = if (saturday) TableText.KIDDUSH_DAY else TableText.KIDDUSH_YOM_TOV_DAY
+            kiddushKind = if (shabbat.isYomTov) TableText.KIDDUSH_YOM_TOV_DAY else TableText.KIDDUSH_DAY
         )
 
         val tzet = today.tzais

@@ -4,6 +4,7 @@ import com.hebrewcal.data.TableText.AFTER_BLESSINGS
 import com.hebrewcal.data.TableText.BIRKAT_HAMAZON
 import com.hebrewcal.data.TableText.KIDDUSH_DAY
 import com.hebrewcal.data.TableText.KIDDUSH_EVENING
+import com.hebrewcal.data.TableText.KIDDUSH_ROSH_HASHANAH_EVENING
 import com.hebrewcal.data.TableText.KIDDUSH_YOM_TOV_DAY
 import com.hebrewcal.data.TableText.KIDDUSH_YOM_TOV_EVENING
 import com.hebrewcal.data.TableText.SHEVA_BRACHOT
@@ -27,10 +28,10 @@ class TableTextsTest {
 
     private fun times(
         erevShabbat: Boolean = false, shabbat: Boolean = false,
-        erevYomTov: Boolean = false, yomTov: Boolean = false, candleLighting: Date? = null
+        erevYomTov: Boolean = false, yomTov: Boolean = false, candleLighting: Date? = null, havdalah: Date? = null
     ) = ShabbatTimesResult(
         isErevShabbat = erevShabbat, isShabbat = shabbat, isErevYomTov = erevYomTov, isYomTov = yomTov,
-        candleLighting = candleLighting, havdalah = null, havdalahRt = null, parshaName = null, yomTovName = null
+        candleLighting = candleLighting, havdalah = havdalah, havdalahRt = null, parshaName = null, yomTovName = null
     )
 
     private val weekday = times()
@@ -81,6 +82,44 @@ class TableTextsTest {
         val saturdayErevYomTov = times(shabbat = true, erevYomTov = true, candleLighting = candles)
         assertEquals(listOf(KIDDUSH_DAY) + always, TableTexts.rowsFor(saturdayErevYomTov, noon, sunrise))
         assertEquals(listOf(KIDDUSH_YOM_TOV_EVENING) + always, TableTexts.rowsFor(saturdayErevYomTov, afterCandles, sunrise))
+    }
+
+    @Test fun fridayIntoYomTovGivesTheYomTovEveningKiddush() {
+        // On a Friday ShabbatTimesResult says Erev Shabbat only; the caller says tonight is Yom Tov.
+        assertEquals(listOf(KIDDUSH_YOM_TOV_EVENING) + always,
+            TableTexts.rowsFor(erevShabbat, afterCandles, sunrise, tonightYomTov = true))
+        assertEquals(listOf(KIDDUSH_ROSH_HASHANAH_EVENING) + always,
+            TableTexts.rowsFor(erevShabbat, afterCandles, sunrise, tonightYomTov = true, tonightRoshHashanah = true))
+    }
+
+    @Test fun saturdayIntoRoshHashanahGivesItsOwnKiddush() {
+        val saturdayErevYomTov = times(shabbat = true, yomTov = true, erevYomTov = true, candleLighting = candles)
+        assertEquals(KIDDUSH_ROSH_HASHANAH_EVENING, TableTexts.rowsFor(
+            saturdayErevYomTov, afterCandles, sunrise, tonightYomTov = true, todayYomTov = true, tonightRoshHashanah = true
+        ).first())
+    }
+
+    @Test fun shabbatThatIsYomTovGivesTheYomTovDayKiddush() {
+        assertEquals(listOf(KIDDUSH_YOM_TOV_DAY) + always, TableTexts.rowsFor(times(shabbat = true, yomTov = true), noon, sunrise))
+        assertEquals(listOf(KIDDUSH_YOM_TOV_DAY) + always, TableTexts.rowsFor(shabbat, noon, sunrise, todayYomTov = true))
+    }
+
+    @Test fun noDayKiddushAfterHavdalah() {
+        val havdalah = Date(midnight + 20 * hour)
+        val saturday = times(shabbat = true, havdalah = havdalah)
+        assertEquals(listOf(KIDDUSH_DAY) + always, TableTexts.rowsFor(saturday, noon, sunrise))
+        assertEquals(always, TableTexts.rowsFor(saturday, Date(midnight + 21 * hour), sunrise))   // 21:00
+        assertEquals(always, TableTexts.rowsFor(saturday, havdalah, sunrise))
+    }
+
+    @Test fun prayerPillNoteIsTheKiddushFallbackOnly() {
+        assertEquals("Shown from Nusach Sefard",
+            TableTexts.noteForPrayer(PrayerButton.KIDDUSH, KIDDUSH_YOM_TOV_EVENING, Nusach.ASHKENAZ, false))
+        assertEquals("מוצג מנוסח ספרד",
+            TableTexts.noteForPrayer(PrayerButton.KIDDUSH, KIDDUSH_EVENING, Nusach.CHABAD, true))
+        assertNull(TableTexts.noteForPrayer(PrayerButton.KIDDUSH, KIDDUSH_EVENING, Nusach.ASHKENAZ, false))
+        assertNull(TableTexts.noteForPrayer(PrayerButton.KIDDUSH, KIDDUSH_ROSH_HASHANAH_EVENING, Nusach.EDOT_HAMIZRACH, false))
+        assertNull(TableTexts.noteForPrayer(PrayerButton.SHACHARIT, null, Nusach.CHABAD, false))
     }
 
     @Test fun neverOnYomKippur() {

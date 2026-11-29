@@ -59,7 +59,8 @@ class TefillotTableTest {
             val r = Tefillot.tableRefs(t, n)
             assertTrue("$t/$n", r.shownFrom != n)
             val book = r.refs.first().removePrefix(SiddurIndex.ALL_UNDER)
-            if (r.shownFrom == null) assertTrue("$t/$n: $book", book.startsWith(OWN_BOOK.getValue(n)))
+            if (r.shownFrom == null) assertTrue("$t/$n: $book",
+                book.startsWith(OWN_BOOK.getValue(n)) || book.startsWith(OWN_MACHZOR.getValue(n)))
         }
     }
 
@@ -78,10 +79,27 @@ class TefillotTableTest {
         assertTrue(specs.contains("Siddur Ashkenaz, Berachot, Birkat HaMazon"))
     }
 
+    @Test fun roshHashanahNightUsesTheMachzorim() {
+        val k = TableText.KIDDUSH_ROSH_HASHANAH_EVENING
+        assertEquals(TableRefs(listOf("Machzor Rosh Hashanah Ashkenaz, Kiddush"), null), Tefillot.tableRefs(k, Nusach.ASHKENAZ))
+        assertEquals(TableRefs(listOf("Machzor Rosh Hashanah Sefard, Kiddush"), null), Tefillot.tableRefs(k, Nusach.SEFARD))
+        assertEquals(TableRefs(listOf("Machzor Rosh Hashanah Edot HaMizrach, Nighttime Kiddush"), null),
+            Tefillot.tableRefs(k, Nusach.EDOT_HAMIZRACH))
+        assertEquals(TableRefs(listOf("Machzor Rosh Hashanah Sefard, Kiddush"), Nusach.SEFARD), Tefillot.tableRefs(k, Nusach.CHABAD))
+        for (n in Nusach.values()) {
+            assertTrue(Tefillot.tableRefs(k, n).refs.isNotEmpty())
+            assertTrue(Tefillot.tableSpecs(n).containsAll(Tefillot.tableRefs(k, n).refs))
+        }
+    }
+
     private companion object {
         val OWN_BOOK = mapOf(
             Nusach.ASHKENAZ to "Siddur Ashkenaz,", Nusach.SEFARD to "Siddur Sefard,",
             Nusach.EDOT_HAMIZRACH to "Siddur Edot HaMizrach,", Nusach.CHABAD to "Weekday Siddur Chabad,"
         )
+        val OWN_MACHZOR = Nusach.values().associateWith { "Machzor Rosh Hashanah " + when (it) {
+            Nusach.ASHKENAZ -> "Ashkenaz,"; Nusach.SEFARD -> "Sefard,"
+            Nusach.EDOT_HAMIZRACH -> "Edot HaMizrach,"; Nusach.CHABAD -> "Chabad,"
+        } }
     }
 }

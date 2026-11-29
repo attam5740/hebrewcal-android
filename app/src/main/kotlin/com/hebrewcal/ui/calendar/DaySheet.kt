@@ -274,7 +274,10 @@ fun DaySheet(
                 )
                 // The table texts; a Kiddush leads while one is due (now, so only ever on today).
                 Text(if (hebrew) "סידור" else "Siddur", color = ACTIVE_GOLD, fontSize = 14.sp)
-                TableTexts.rowsFor(d.shabbatTimes?.takeIf { isToday }, Date(), d.sunrise, d.yomKippur).forEach { kind ->
+                TableTexts.rowsFor(
+                    d.shabbatTimes?.takeIf { isToday }, Date(), d.sunrise, d.yomKippur,
+                    d.tonightYomTov, d.todayYomTov, d.tonightRoshHashanah
+                ).forEach { kind ->
                     val label = if (hebrew) kind.labelHe else kind.labelEn
                     LinkRow(label, "") {
                         val refs = Tefillot.tableRefs(kind, prefs.nusach)

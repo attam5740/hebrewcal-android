@@ -407,14 +407,29 @@ class PrayerWindowsTest {
         val sat = at(2026, Calendar.SEPTEMBER, 12, 12)
         val tomorrow = JewishCalendar(at(2026, Calendar.SEPTEMBER, 13, 12)).apply { inIsrael = false }
         assertEquals(JewishCalendar.ROSH_HASHANA, tomorrow.yomTovIndex)
-        val evening = windows(sat).single { it.button == KIDDUSH && it.kiddushKind == TableText.KIDDUSH_YOM_TOV_EVENING }
+        val evening = windows(sat).single { it.button == KIDDUSH && it.kiddushKind == TableText.KIDDUSH_ROSH_HASHANAH_EVENING }
         val nightfall = ShabbatTimes.calculate(sat, lat, lng, timeZone = tz).candleLighting!!
         assertEquals(nightfall, evening.start)
         assertTrue(evening.start.after(cal(sat).sunset))
         assertFalse(KIDDUSH in activeAt(Date(cal(sat).sunset.time + 60_000)))
         assertTrue(KIDDUSH in activeAt(Date(nightfall.time + 60_000)))
-        // Its day Kiddush is Shabbat's.
-        assertTrue(windows(sat).any { it.button == KIDDUSH && it.kiddushKind == TableText.KIDDUSH_DAY })
+        // Its day Kiddush is Yom Tov's (which carries the Shabbat inserts), not Shabbat's.
+        assertEquals(listOf(TableText.KIDDUSH_YOM_TOV_DAY),
+            windows(sat).filter { it.button == KIDDUSH && it.start.before(cal(sat).sunset) }.map { it.kiddushKind })
+    }
+
+    @Test
+    fun fridayIntoYomTovUsesTheYomTovKiddush() {
+        // Fri 2026-09-11: Rosh Hashana's first night is also Shabbat.
+        val rhEve = at(2026, Calendar.SEPTEMBER, 11, 12)
+        assertEquals(listOf(TableText.KIDDUSH_ROSH_HASHANAH_EVENING),
+            windows(rhEve).filter { it.button == KIDDUSH }.map { it.kiddushKind })
+        // Fri 2027-06-11 is the first day of Shavuot; its night, the second, is also Shabbat.
+        val shavuotEve = at(2027, Calendar.JUNE, 11, 12)
+        assertEquals(JewishCalendar.SHAVUOS,
+            JewishCalendar(at(2027, Calendar.JUNE, 12, 12)).apply { inIsrael = false }.yomTovIndex)
+        assertEquals(listOf(TableText.KIDDUSH_YOM_TOV_DAY, TableText.KIDDUSH_YOM_TOV_EVENING),
+            windows(shavuotEve).filter { it.button == KIDDUSH }.sortedBy { it.start }.map { it.kiddushKind })
     }
 
     @Test
@@ -435,7 +450,7 @@ class PrayerWindowsTest {
     @Test
     fun kiddushRefsFollowTheKind() {
         for (n in Nusach.values()) for (k in listOf(TableText.KIDDUSH_EVENING, TableText.KIDDUSH_DAY,
-                TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY)) {
+                TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY, TableText.KIDDUSH_ROSH_HASHANAH_EVENING)) {
             assertEquals(Tefillot.tableRefs(k, n).refs, Tefillot.refsFor(KIDDUSH, n, null, null, k))
             assertTrue(Tefillot.allPrayerSpecs(n).containsAll(Tefillot.tableRefs(k, n).refs))
         }

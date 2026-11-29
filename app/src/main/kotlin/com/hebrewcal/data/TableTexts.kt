@@ -10,24 +10,38 @@ object TableTexts {
      * the after-blessings, Tefilat HaDerech and Sheva Brachot.
      *
      * The evening Kiddush is due on Erev Shabbat / Erev Yom Tov from candle lighting (none
-     * while candle lighting is unknown); the day Kiddush on Shabbat / Yom Tov from [sunrise].
-     * Only one is listed: the evening one once candles are lit, otherwise the day one. Each
-     * is the Shabbat text when its day is Shabbat, the Yom Tov text otherwise. [yomKippur]
-     * (the day is Yom Kippur or its eve) suppresses Kiddush altogether.
+     * while candle lighting is unknown); the day Kiddush on Shabbat / Yom Tov from [sunrise]
+     * until Havdalah time. Only one is listed: the evening one once candles are lit, otherwise
+     * the day one. Yom Tov wins over Shabbat (its text carries the Shabbat inserts):
+     * [tonightYomTov] (tonight is Yom Tov, which [ShabbatTimesResult] cannot say on a Friday)
+     * and [todayYomTov] pick the Yom Tov texts, [tonightRoshHashanah] Rosh Hashanah's own.
+     * [yomKippur] (the day is Yom Kippur or its eve) suppresses Kiddush altogether.
      */
-    fun rowsFor(times: ShabbatTimesResult?, now: Date, sunrise: Date?, yomKippur: Boolean = false): List<TableText> {
+    fun rowsFor(
+        times: ShabbatTimesResult?, now: Date, sunrise: Date?, yomKippur: Boolean = false,
+        tonightYomTov: Boolean = false, todayYomTov: Boolean = false, tonightRoshHashanah: Boolean = false
+    ): List<TableText> {
         val kiddush = when {
             times == null || yomKippur -> null
-            (times.isErevShabbat || times.isErevYomTov) && times.candleLighting?.let { !now.before(it) } == true ->
-                if (times.isErevShabbat) TableText.KIDDUSH_EVENING else TableText.KIDDUSH_YOM_TOV_EVENING
-            (times.isShabbat || times.isYomTov) && sunrise != null && !now.before(sunrise) ->
-                if (times.isShabbat) TableText.KIDDUSH_DAY else TableText.KIDDUSH_YOM_TOV_DAY
+            (times.isErevShabbat || times.isErevYomTov) && times.candleLighting?.let { !now.before(it) } == true -> when {
+                tonightRoshHashanah -> TableText.KIDDUSH_ROSH_HASHANAH_EVENING
+                tonightYomTov || !times.isErevShabbat -> TableText.KIDDUSH_YOM_TOV_EVENING
+                else -> TableText.KIDDUSH_EVENING
+            }
+            (times.isShabbat || times.isYomTov) && sunrise != null && !now.before(sunrise) &&
+                times.havdalah?.let { now.before(it) } != false ->
+                if (todayYomTov || times.isYomTov) TableText.KIDDUSH_YOM_TOV_DAY else TableText.KIDDUSH_DAY
             else -> null
         }
         return listOfNotNull(kiddush) + listOf(
             TableText.BIRKAT_HAMAZON, TableText.AFTER_BLESSINGS, TableText.TEFILAT_HADERECH, TableText.SHEVA_BRACHOT
         )
     }
+
+    /** The reader note for a notification prayer pill: a Kiddush shown from another nusach; else null. */
+    fun noteForPrayer(button: PrayerButton, kiddushKind: TableText?, nusach: Nusach, hebrew: Boolean): String? =
+        if (button != PrayerButton.KIDDUSH) null
+        else noteFor(Tefillot.tableRefs(kiddushKind ?: TableText.KIDDUSH_EVENING, nusach).shownFrom, hebrew)
 
     /** The reader's grey note when a text is another nusach's ([TableRefs.shownFrom]); null when it is the user's own. */
     fun noteFor(shownFrom: Nusach?, hebrew: Boolean): String? = when (shownFrom) {

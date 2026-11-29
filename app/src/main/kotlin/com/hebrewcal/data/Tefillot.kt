@@ -166,7 +166,8 @@ object Tefillot {
     }.distinct()
 
     private val KIDDUSH_KINDS = listOf(
-        TableText.KIDDUSH_EVENING, TableText.KIDDUSH_DAY, TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY
+        TableText.KIDDUSH_EVENING, TableText.KIDDUSH_DAY, TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY,
+        TableText.KIDDUSH_ROSH_HASHANAH_EVENING
     )
 
     fun refsFor(
@@ -194,6 +195,12 @@ object Tefillot {
      *   "סידור תורה אור/קידוש לליל שבת" has no section headings for [WikisourceText.section]
      *   and is marked as needing proofreading, and there is no Shabbat-day or Yom Tov page, so
      *   all four Kiddushim are Sefard's, as for Chabad's other Shabbat-day texts.
+     * - Rosh Hashanah night: the siddurim's Yom Tov Eve Kiddush is the three festivals' and lacks
+     *   Rosh Hashanah's wording, so it comes from the machzorim. Verified against Sefaria
+     *   2026-11-29 (each ref fetched; each has the Rosh Hashanah wording, "זכרון"):
+     *   "Machzor Rosh Hashanah Ashkenaz, Kiddush", "Machzor Rosh Hashanah Sefard, Kiddush" and
+     *   "Machzor Rosh Hashanah Edot HaMizrach, Nighttime Kiddush". Chabad has no machzor on
+     *   Sefaria: Sefard's.
      */
     fun tableRefs(kind: TableText, nusach: Nusach): TableRefs = when (nusach) {
         Nusach.ASHKENAZ -> when (kind) {
@@ -203,6 +210,7 @@ object Tefillot {
             // Al Hamichyah, then Borei Nefashot.
             TableText.AFTER_BLESSINGS -> own(all("Siddur Ashkenaz, Berachot, Birkat Hanehenin, Eating, Brachot Achronot"))
             TableText.TEFILAT_HADERECH -> own("Siddur Ashkenaz, Berachot, Tefillat HaDerech")
+            TableText.KIDDUSH_ROSH_HASHANAH_EVENING -> own("Machzor Rosh Hashanah Ashkenaz, Kiddush")
             TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY, TableText.SHEVA_BRACHOT -> sefard(kind)
         }
         Nusach.SEFARD -> sefard(kind).copy(shownFrom = null)
@@ -216,6 +224,7 @@ object Tefillot {
             )
             TableText.TEFILAT_HADERECH -> own("Siddur Edot HaMizrach, Assorted Blessings and Prayers, Traveler's Prayer")
             TableText.SHEVA_BRACHOT -> own("Siddur Edot HaMizrach, Assorted Blessings and Prayers, Sheva Berachot")
+            TableText.KIDDUSH_ROSH_HASHANAH_EVENING -> own("Machzor Rosh Hashanah Edot HaMizrach, Nighttime Kiddush")
             TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY -> sefard(kind)
         }
         Nusach.CHABAD -> when (kind) {
@@ -223,8 +232,8 @@ object Tefillot {
             TableText.AFTER_BLESSINGS -> own("$CHABAD, Blessings, Berakha Acharona")   // Al Hamichyah and Borei Nefashot
             TableText.TEFILAT_HADERECH -> own("$CHABAD, Blessings, The Travelers' Prayer")
             TableText.SHEVA_BRACHOT -> own("$CHABAD, Blessings, Sheva Berakhot")
-            TableText.KIDDUSH_EVENING, TableText.KIDDUSH_DAY,
-            TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY -> sefard(kind)
+            TableText.KIDDUSH_EVENING, TableText.KIDDUSH_DAY, TableText.KIDDUSH_YOM_TOV_EVENING,
+            TableText.KIDDUSH_YOM_TOV_DAY, TableText.KIDDUSH_ROSH_HASHANAH_EVENING -> sefard(kind)
         }
     }
 
@@ -236,6 +245,7 @@ object Tefillot {
         TableText.KIDDUSH_DAY -> listOf("Siddur Sefard, Shabbat Day Meal, Shabbat Day Kiddush")
         TableText.KIDDUSH_YOM_TOV_EVENING -> listOf("Siddur Sefard, Holidays, Yom Tov Eve Kiddush")
         TableText.KIDDUSH_YOM_TOV_DAY -> listOf("Siddur Sefard, Holidays, Yom Tov Daytime Kiddush")
+        TableText.KIDDUSH_ROSH_HASHANAH_EVENING -> listOf("Machzor Rosh Hashanah Sefard, Kiddush")
         TableText.BIRKAT_HAMAZON -> listOf("Siddur Sefard, Birchat HaMazon, Birchat HaMazon")
         TableText.AFTER_BLESSINGS -> listOf("Siddur Sefard, Blessings, Me'ein Shalosh", "Siddur Sefard, Blessings, Borei Nefashot")
         TableText.TEFILAT_HADERECH -> listOf("Siddur Sefard, Blessings, Traveler's Prayer")
@@ -254,6 +264,7 @@ object Tefillot {
 enum class TableText(val labelEn: String, val labelHe: String) {
     KIDDUSH_EVENING("Kiddush (evening)", "קידוש לליל שבת"), KIDDUSH_DAY("Kiddush (day)", "קידושא רבה"),
     KIDDUSH_YOM_TOV_EVENING("Yom Tov Kiddush (evening)", "קידוש לליל יום טוב"), KIDDUSH_YOM_TOV_DAY("Yom Tov Kiddush (day)", "קידוש ליום טוב"),
+    KIDDUSH_ROSH_HASHANAH_EVENING("Rosh Hashanah Kiddush (evening)", "קידוש לליל ראש השנה"),
     BIRKAT_HAMAZON("Birkat Hamazon", "ברכת המזון"), AFTER_BLESSINGS("After-blessings", "ברכות אחרונות"),
     TEFILAT_HADERECH("Tefilat HaDerech", "תפילת הדרך"), SHEVA_BRACHOT("Sheva Brachot", "שבע ברכות")
 }

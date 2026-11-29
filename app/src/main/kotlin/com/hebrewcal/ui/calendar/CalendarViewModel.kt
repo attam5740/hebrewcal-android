@@ -154,7 +154,13 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
         /** This day's sunrise (from it the day Kiddush is listed); null without a location. */
         val sunrise: Date? = null,
         /** The day is Yom Kippur or its eve: no Kiddush is listed. */
-        val yomKippur: Boolean = false
+        val yomKippur: Boolean = false,
+        /** Tonight (the evening after this day) is Yom Tov: its Kiddush, not Shabbat's. */
+        val tonightYomTov: Boolean = false,
+        /** This day is Yom Tov: its day Kiddush, not Shabbat's. */
+        val todayYomTov: Boolean = false,
+        /** Tonight is Rosh Hashanah: its own Kiddush. */
+        val tonightRoshHashanah: Boolean = false
     )
 
     private val _detail = MutableStateFlow<DayDetail?>(null)
@@ -250,6 +256,10 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
             it == com.kosherjava.zmanim.hebrewcalendar.JewishCalendar.YOM_KIPPUR ||
                 it == com.kosherjava.zmanim.hebrewcalendar.JewishCalendar.EREV_YOM_KIPPUR
         }
+        val todayJcal = com.kosherjava.zmanim.hebrewcalendar.JewishCalendar(d).apply { inIsrael = isIsrael }
+        val tomorrowJcal = com.kosherjava.zmanim.hebrewcalendar.JewishCalendar(
+            Date.from(date.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant())
+        ).apply { inIsrael = isIsrael }
         // Today's moon as it is now; any other day's at midday.
         val moonAt = if (date == LocalDate.now()) Date()
             else Date.from(date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant())
@@ -289,7 +299,10 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
             personal = PersonalAgenda.onDay(p.personalDates, date),
             special = SpecialReadings.forDate(date, p.location == CalendarLocation.ISRAEL, p.nusach),
             sunrise = sunrise,
-            yomKippur = yomKippur
+            yomKippur = yomKippur,
+            tonightYomTov = tomorrowJcal.isYomTovAssurBemelacha,
+            todayYomTov = todayJcal.isYomTovAssurBemelacha,
+            tonightRoshHashanah = tomorrowJcal.yomTovIndex == com.kosherjava.zmanim.hebrewcalendar.JewishCalendar.ROSH_HASHANA
         )
     }
 }
