@@ -381,12 +381,14 @@ class PrayerWindowsTest {
     }
 
     @Test
-    fun secondNightOfYomTovOpensAtSunset() {
+    fun secondNightOfYomTovOpensAtNightfall() {
         // Diaspora Pesach: Thursday 2027-04-22 is the first day; its evening is the second Seder.
         val day1 = at(2027, Calendar.APRIL, 22, 12)
         val k = windows(day1).filter { it.button == KIDDUSH }
         val evening = k.first { it.kiddushKind == TableText.KIDDUSH_YOM_TOV_EVENING }
-        assertEquals(cal(day1).sunset, evening.start)
+        val nightfall = ShabbatTimes.calculate(day1, lat, lng, timeZone = tz).candleLighting!!
+        assertEquals(nightfall, evening.start)
+        assertTrue(evening.start.after(cal(day1).sunset))
         assertEquals(Date(cal(day1).tzais.time + 3 * 3_600_000L), evening.end)
         assertTrue(k.any { it.kiddushKind == TableText.KIDDUSH_YOM_TOV_DAY })
         // The day before (Erev Pesach) opens at candle lighting with the Yom Tov text.
@@ -397,6 +399,28 @@ class PrayerWindowsTest {
         // Friday 2027-04-23 is Yom Tov going into Shabbat: day Kiddush for Yom Tov, evening for Shabbat.
         val fri = windows(at(2027, Calendar.APRIL, 23, 12)).filter { it.button == KIDDUSH }.map { it.kiddushKind }.toSet()
         assertEquals(setOf(TableText.KIDDUSH_YOM_TOV_DAY, TableText.KIDDUSH_EVENING), fri)
+    }
+
+    @Test
+    fun shabbatIntoYomTovOpensAtNightfall() {
+        // Sat 2026-09-12 is Shabbat and the first day of Rosh Hashana; that night is the second.
+        val sat = at(2026, Calendar.SEPTEMBER, 12, 12)
+        val tomorrow = JewishCalendar(at(2026, Calendar.SEPTEMBER, 13, 12)).apply { inIsrael = false }
+        assertEquals(JewishCalendar.ROSH_HASHANA, tomorrow.yomTovIndex)
+        val evening = windows(sat).single { it.button == KIDDUSH && it.kiddushKind == TableText.KIDDUSH_YOM_TOV_EVENING }
+        val nightfall = ShabbatTimes.calculate(sat, lat, lng, timeZone = tz).candleLighting!!
+        assertEquals(nightfall, evening.start)
+        assertTrue(evening.start.after(cal(sat).sunset))
+        assertFalse(KIDDUSH in activeAt(Date(cal(sat).sunset.time + 60_000)))
+        assertTrue(KIDDUSH in activeAt(Date(nightfall.time + 60_000)))
+        // Its day Kiddush is Shabbat's.
+        assertTrue(windows(sat).any { it.button == KIDDUSH && it.kiddushKind == TableText.KIDDUSH_DAY })
+    }
+
+    @Test
+    fun everyButtonHasAPriority() {
+        assertEquals(PrayerButton.values().toSet(), PrayerWindows.PRIORITY.toSet())
+        assertEquals(PrayerButton.values().size, PrayerWindows.PRIORITY.size)
     }
 
     @Test

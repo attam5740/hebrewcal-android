@@ -40,7 +40,7 @@ enum class ServiceDay { WEEKDAY, EREV_SHABBAT, SHABBAT }
  *   Havdalah time; not when Yom Tov follows
  *   (then Havdalah is said inside Kiddush with a different text)
  * - Kriat Shema al HaMita: tzet hakochavim until the next alot hashachar
- * - Kiddush: the evening Kiddush from candle lighting (or sunset, when the eve is itself
+ * - Kiddush: the evening Kiddush from candle lighting (nightfall, when the eve is itself
  *   Shabbat or Yom Tov) until three hours after tzet; the day Kiddush from three hours after
  *   sunrise until mincha gedola. None for Yom Kippur.
  * The three services use the widest times halacha allows, after the fact included:
@@ -61,7 +61,7 @@ object PrayerWindows {
     const val MAX_SHOWN = 3
 
     /** Which buttons win when more than [MAX_SHOWN] are open at once, most important first. */
-    private val PRIORITY = listOf(
+    val PRIORITY = listOf(
         PrayerButton.CANDLE_LIGHTING, PrayerButton.HAVDALAH, PrayerButton.KIDDUSH,
         PrayerButton.SHACHARIT, PrayerButton.MINCHA, PrayerButton.ARVIT,
         PrayerButton.BIRCHOT_HASHACHAR, PrayerButton.SHEMA_AL_HAMITA
@@ -69,7 +69,7 @@ object PrayerWindows {
 
     /** The windows the notification shows: at most [MAX_SHOWN], in [PRIORITY] order. */
     fun shown(active: List<Window>): List<Window> =
-        active.sortedBy { PRIORITY.indexOf(it.button) }.take(MAX_SHOWN)
+        active.sortedBy { PRIORITY.indexOf(it.button).let { i -> if (i < 0) PRIORITY.size else i } }.take(MAX_SHOWN)
 
     data class Window(
         val button: PrayerButton, val start: Date, val end: Date,
@@ -164,9 +164,11 @@ object PrayerWindows {
             tomorrowJcal.yomTovIndex != JewishCalendar.YOM_KIPPUR
         val sunset = today.sunset
         if (tonightHoly && tzetToday != null) {
-            // When today is itself Shabbat or Yom Tov, the candle-lighting time is nightfall;
-            // the Kiddush button opens at sunset instead.
-            val opens = if (!friday && (saturday || shabbat.isYomTov)) sunset else shabbat.candleLighting ?: sunset
+            // Opens at candle lighting. When today is itself Shabbat or Yom Tov (Saturday into
+            // Yom Tov, the second night) that time is nightfall, so it never opens while the
+            // day is still holy; should it be missing then, nightfall itself.
+            val holyToday = !friday && (saturday || shabbat.isYomTov)
+            val opens = shabbat.candleLighting ?: if (holyToday) tzetToday else sunset
             if (opens != null) out += Window(
                 PrayerButton.KIDDUSH, opens, Date(tzetToday.time + KIDDUSH_SPAN_MS),
                 kiddushKind = if (friday) TableText.KIDDUSH_EVENING else TableText.KIDDUSH_YOM_TOV_EVENING
