@@ -1,5 +1,13 @@
 package com.hebrewcal.data
 
+import com.hebrewcal.data.PrayerButton.ARVIT
+import com.hebrewcal.data.PrayerButton.BIRCHOT_HASHACHAR
+import com.hebrewcal.data.PrayerButton.CANDLE_LIGHTING
+import com.hebrewcal.data.PrayerButton.HAVDALAH
+import com.hebrewcal.data.PrayerButton.KIDDUSH
+import com.hebrewcal.data.PrayerButton.MINCHA
+import com.hebrewcal.data.PrayerButton.SHACHARIT
+import com.hebrewcal.data.PrayerButton.SHEMA_AL_HAMITA
 import com.kosherjava.zmanim.ComplexZmanimCalendar
 import com.kosherjava.zmanim.hebrewcalendar.JewishCalendar
 import com.kosherjava.zmanim.util.GeoLocation
@@ -325,5 +333,89 @@ class PrayerWindowsTest {
         // A section without rules is one part with its own heading.
         val plain = PrayerSections.units(listOf("Other, Thing"), listOf(listOf(v("a"), v("b"))))
         assertEquals(1, plain.size); assertEquals(null, plain[0].title)
+    }
+
+    private fun w(b: PrayerButton) = PrayerWindows.Window(b, Date(0), Date(1))
+
+    private fun windows(day: Date) =
+        PrayerWindows.windowsFor(day, lat, lng, tz, false, 18, HavdalahOpinion.STANDARD_8_5)
+
+    @Test
+    fun fridayNightShowsKiddushOverArvitAndShema() {
+        val active = listOf(w(CANDLE_LIGHTING), w(ARVIT), w(SHEMA_AL_HAMITA), w(KIDDUSH))
+        assertEquals(listOf(CANDLE_LIGHTING, KIDDUSH, ARVIT), PrayerWindows.shown(active).map { it.button })
+    }
+
+    @Test
+    fun fewerThanThreeAreAllShownInPriorityOrder() {
+        assertEquals(listOf(SHACHARIT, BIRCHOT_HASHACHAR),
+            PrayerWindows.shown(listOf(w(BIRCHOT_HASHACHAR), w(SHACHARIT))).map { it.button })
+        assertEquals(listOf(HAVDALAH, ARVIT, SHEMA_AL_HAMITA),
+            PrayerWindows.shown(listOf(w(ARVIT), w(SHEMA_AL_HAMITA), w(HAVDALAH))).map { it.button })
+        assertEquals(listOf(KIDDUSH, SHACHARIT, MINCHA),
+            PrayerWindows.shown(listOf(w(SHACHARIT), w(MINCHA), w(KIDDUSH), w(BIRCHOT_HASHACHAR))).map { it.button })
+        assertTrue(PrayerWindows.shown(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun kiddushWindowsOnShabbat() {
+        val friday = at(2026, Calendar.DECEMBER, 11, 12)
+        val fri = windows(friday).filter { it.button == KIDDUSH }
+        assertEquals(1, fri.size)
+        assertEquals(TableText.KIDDUSH_EVENING, fri[0].kiddushKind)
+        assertEquals(ShabbatTimes.calculate(friday, lat, lng, timeZone = tz).candleLighting, fri[0].start)
+        assertEquals(Date(cal(friday).tzais.time + 3 * 3_600_000L), fri[0].end)
+
+        val saturday = at(2026, Calendar.DECEMBER, 12, 12)
+        val sat = windows(saturday).filter { it.button == KIDDUSH }
+        assertEquals(1, sat.size)   // no evening window when Shabbat ends
+        assertEquals(TableText.KIDDUSH_DAY, sat[0].kiddushKind)
+        val c = cal(saturday)
+        assertEquals(Date(c.sunrise.time + 3 * 3_600_000L), sat[0].start)
+        assertEquals(c.minchaGedola, sat[0].end)
+
+        // Through status: Friday night shows Kiddush, Shabbat morning too.
+        assertTrue(KIDDUSH in activeAt(at(2026, Calendar.DECEMBER, 11, 19)))
+        assertEquals(TableText.KIDDUSH_DAY,
+            status(Date(c.sunrise.time + 3 * 3_600_000L + 60_000)).active.first { it.button == KIDDUSH }.kiddushKind)
+    }
+
+    @Test
+    fun secondNightOfYomTovOpensAtSunset() {
+        // Diaspora Pesach: Thursday 2027-04-22 is the first day; its evening is the second Seder.
+        val day1 = at(2027, Calendar.APRIL, 22, 12)
+        val k = windows(day1).filter { it.button == KIDDUSH }
+        val evening = k.first { it.kiddushKind == TableText.KIDDUSH_YOM_TOV_EVENING }
+        assertEquals(cal(day1).sunset, evening.start)
+        assertEquals(Date(cal(day1).tzais.time + 3 * 3_600_000L), evening.end)
+        assertTrue(k.any { it.kiddushKind == TableText.KIDDUSH_YOM_TOV_DAY })
+        // The day before (Erev Pesach) opens at candle lighting with the Yom Tov text.
+        val erev = at(2027, Calendar.APRIL, 21, 12)
+        val first = windows(erev).single { it.button == KIDDUSH }
+        assertEquals(TableText.KIDDUSH_YOM_TOV_EVENING, first.kiddushKind)
+        assertEquals(ShabbatTimes.calculate(erev, lat, lng, timeZone = tz).candleLighting, first.start)
+        // Friday 2027-04-23 is Yom Tov going into Shabbat: day Kiddush for Yom Tov, evening for Shabbat.
+        val fri = windows(at(2027, Calendar.APRIL, 23, 12)).filter { it.button == KIDDUSH }.map { it.kiddushKind }.toSet()
+        assertEquals(setOf(TableText.KIDDUSH_YOM_TOV_DAY, TableText.KIDDUSH_EVENING), fri)
+    }
+
+    @Test
+    fun noKiddushOnAWeekday() {
+        assertTrue(windows(at(2026, Calendar.DECEMBER, 9, 12)).none { it.button == KIDDUSH })   // Wednesday
+        assertFalse(KIDDUSH in activeAt(at(2026, Calendar.DECEMBER, 9, 19)))
+        // Nor on Yom Kippur or its eve (Mon 2026-09-21 is Yom Kippur).
+        assertTrue(windows(at(2026, Calendar.SEPTEMBER, 20, 12)).none { it.button == KIDDUSH })
+        assertTrue(windows(at(2026, Calendar.SEPTEMBER, 21, 12)).none { it.button == KIDDUSH })
+    }
+
+    @Test
+    fun kiddushRefsFollowTheKind() {
+        for (n in Nusach.values()) for (k in listOf(TableText.KIDDUSH_EVENING, TableText.KIDDUSH_DAY,
+                TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY)) {
+            assertEquals(Tefillot.tableRefs(k, n).refs, Tefillot.refsFor(KIDDUSH, n, null, null, k))
+            assertTrue(Tefillot.allPrayerSpecs(n).containsAll(Tefillot.tableRefs(k, n).refs))
+        }
+        assertEquals(Tefillot.tableRefs(TableText.KIDDUSH_EVENING, Nusach.SEFARD).refs,
+            Tefillot.refsFor(KIDDUSH, Nusach.SEFARD, null))
     }
 }

@@ -570,6 +570,7 @@ fun MainSettingsScreen(
                             Triple(PrayerButton.MINCHA, "מנחה · Mincha", "mincha gedola – nightfall"),
                             Triple(PrayerButton.CANDLE_LIGHTING, "הדלקת נרות · Candle Lighting", "1 h before – 1 h after"),
                             Triple(PrayerButton.HAVDALAH, "הבדלה · Havdalah", "3 h from Havdalah"),
+                            Triple(PrayerButton.KIDDUSH, "קידוש · Kiddush", "Shabbat and Yom Tov, evening and day"),
                             Triple(PrayerButton.ARVIT, "ערבית · Arvit", "plag – dawn"),
                             Triple(PrayerButton.SHEMA_AL_HAMITA, "קריאת שמע על המיטה · Bedtime Shema", "nightfall – dawn")
                         ).forEach { (button, label, window) ->

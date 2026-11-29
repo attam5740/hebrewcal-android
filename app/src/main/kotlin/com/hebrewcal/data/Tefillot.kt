@@ -160,12 +160,18 @@ object Tefillot {
             PrayerButton.CANDLE_LIGHTING -> CandleKind.values().forEach { addAll(refsFor(b, nusach, it)) }
             PrayerButton.SHACHARIT, PrayerButton.MINCHA, PrayerButton.ARVIT ->
                 ServiceDay.values().forEach { addAll(refsFor(b, nusach, null, it)) }
+            PrayerButton.KIDDUSH -> KIDDUSH_KINDS.forEach { addAll(refsFor(b, nusach, null, null, it)) }
             else -> addAll(refsFor(b, nusach, null))
         }
     }.distinct()
 
+    private val KIDDUSH_KINDS = listOf(
+        TableText.KIDDUSH_EVENING, TableText.KIDDUSH_DAY, TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY
+    )
+
     fun refsFor(
-        button: PrayerButton, nusach: Nusach, candleKind: CandleKind?, serviceDay: ServiceDay? = null
+        button: PrayerButton, nusach: Nusach, candleKind: CandleKind?, serviceDay: ServiceDay? = null,
+        kiddushKind: TableText? = null
     ): List<String> = when (button) {
         PrayerButton.SHACHARIT, PrayerButton.MINCHA, PrayerButton.ARVIT ->
             serviceRefs(button, nusach, serviceDay ?: ServiceDay.WEEKDAY)
@@ -173,6 +179,7 @@ object Tefillot {
         PrayerButton.CANDLE_LIGHTING -> candleLightingRefs(nusach, candleKind ?: CandleKind.SHABBAT)
         PrayerButton.HAVDALAH -> havdalahRefs(nusach)
         PrayerButton.SHEMA_AL_HAMITA -> shemaAlHamitaRefs(nusach)
+        PrayerButton.KIDDUSH -> tableRefs(kiddushKind ?: TableText.KIDDUSH_EVENING, nusach).refs
     }
 
     /**
