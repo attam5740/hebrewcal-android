@@ -38,6 +38,22 @@ data class ShareOptions(
         shulTimes = shulTimes,
         credit = credit
     )
+
+    /** The options as saveable values (booleans and the send-as name), for surviving rotation. */
+    fun toSaveList(): List<Any> = listOf(hebrew, sendAs.name, print, morningZmanim, rabbeinuTam, shulTimes, credit)
+
+    companion object {
+        /** The options [toSaveList] wrote. */
+        fun fromSaveList(saved: List<Any>) = ShareOptions(
+            hebrew = saved[0] as Boolean,
+            sendAs = SendAs.valueOf(saved[1] as String),
+            print = saved[2] as Boolean,
+            morningZmanim = saved[3] as Boolean,
+            rabbeinuTam = saved[4] as Boolean,
+            shulTimes = saved[5] as Boolean,
+            credit = saved[6] as Boolean
+        )
+    }
 }
 
 /** Writing, sending and printing the rendered Shabbat card. */

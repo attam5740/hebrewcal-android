@@ -40,6 +40,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +70,11 @@ private val GOLD = Color(0xFFFFD255)
 private val SHEET_BG = Color(0xFF242424)
 private val MUTED = Color(0xB3FFFFFF)
 
+private val OPTIONS_SAVER = listSaver<ShareOptions, Any>(
+    save = { it.toSaveList() },
+    restore = { ShareOptions.fromSaveList(it) }
+)
+
 /** A card built and rendered for one set of [options]. */
 private class Rendered(val options: ShareOptions, val card: Card, val bitmap: Bitmap)
 
@@ -93,7 +100,9 @@ fun ShareCardSheet(
         ZmanimKeys.TZET_RABBEINU_TAM in prefs.selectedZmanim
     val runStart = remember(from, israel) { ShabbatCard.run(from, israel).first() }
 
-    var options by remember { mutableStateOf(ShareOptions(hebrew = appHebrew)) }
+    var options by rememberSaveable(stateSaver = OPTIONS_SAVER) { mutableStateOf(ShareOptions(hebrew = appHebrew)) }
+    // A print is always drawn in the Print look; true while that render is being made.
+    var printing by remember { mutableStateOf(false) }
 
     // The latest finished render; kept on screen while the next one is drawn.
     val rendered by produceState<Rendered?>(null, options, prefs, from) {
@@ -189,7 +198,7 @@ fun ShareCardSheet(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    if (current == null) CircularProgressIndicator(Modifier.size(28.dp), color = GOLD, strokeWidth = 3.dp)
+                    if (current == null || printing) CircularProgressIndicator(Modifier.size(28.dp), color = GOLD, strokeWidth = 3.dp)
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -197,11 +206,20 @@ fun ShareCardSheet(
                     OutlinedButton(
                         onClick = {
                             val r = current ?: return@OutlinedButton
-                            ctx.findActivity()?.let { a ->
-                                ShareCard.print(a, r.bitmap, ShareCard.fileName(runStart, r.options.print, r.options.hebrew).removeSuffix(".png"))
+                            val a = ctx.findActivity() ?: return@OutlinedButton
+                            printing = true
+                            scope.launch {
+                                try {
+                                    val bitmap = if (r.options.print) r.bitmap else withContext(Dispatchers.Default) {
+                                        ShabbatCardRenderer.render(r.card, print = true, rtl = r.options.hebrew)
+                                    }
+                                    ShareCard.print(a, bitmap, ShareCard.fileName(runStart, print = true, hebrew = r.options.hebrew).removeSuffix(".png"))
+                                } finally {
+                                    printing = false
+                                }
                             }
                         },
-                        enabled = current != null,
+                        enabled = current != null && !printing,
                         modifier = Modifier.weight(1f).height(48.dp)
                     ) { Text(t("הדפסה", "Print"), color = Color.White, fontWeight = FontWeight.Bold) }
                     Button(

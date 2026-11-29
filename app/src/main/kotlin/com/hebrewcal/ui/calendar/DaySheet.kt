@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,7 +99,7 @@ fun DaySheet(
     fun openHavdalah() = onOpen(TextReaderActivity.havdalahIntent(ctx, prefs.nusach, prefs.language))
 
     var showCompass by remember { mutableStateOf(false) }
-    var showShare by remember { mutableStateOf(false) }
+    var showShare by rememberSaveable { mutableStateOf(false) }
 
     if (showShare) {
         ShareCardSheet(
@@ -364,7 +365,7 @@ fun DaySheet(
 
 @Composable
 private fun ShareIcon(hebrew: Boolean, onClick: () -> Unit) {
-    androidx.compose.material3.IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+    androidx.compose.material3.IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
         androidx.compose.material3.Icon(
             Icons.Default.Share,
             contentDescription = if (hebrew) "שיתוף זמני שבת" else "Share Shabbat times",

@@ -23,6 +23,16 @@ class ShareCardTest {
     }
 
     @Test
+    fun `options survive a save and restore`() {
+        val o = ShareOptions(
+            hebrew = true, sendAs = ShareOptions.SendAs.TEXT, print = true, morningZmanim = false,
+            rabbeinuTam = false, shulTimes = true, credit = false
+        )
+        assertEquals(o, ShareOptions.fromSaveList(o.toSaveList()))
+        assertEquals(ShareOptions(hebrew = false), ShareOptions.fromSaveList(ShareOptions(hebrew = false).toSaveList()))
+    }
+
+    @Test
     fun `defaults send image and text with everything included`() {
         val o = ShareOptions(hebrew = false)
         assertEquals(ShareOptions.SendAs.BOTH, o.sendAs)
