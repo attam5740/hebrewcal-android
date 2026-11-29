@@ -70,11 +70,14 @@ object TextPrefetch {
 
         // The prayer texts for the chosen custom, so the notification buttons work offline.
         var prayerRefs = 0
-        if (prefs.prayerButtonsOn) for (spec in com.hebrewcal.data.Tefillot.allPrayerSpecs(prefs.nusach)) {
+        suspend fun prefetchSpec(spec: String) {
             val refs = repo.expandRefs(spec).getOrNull()
-            if (refs == null) { failures++; continue }
+            if (refs == null) { failures++; return }
             for (ref in refs) { prayerRefs++; if (!repo.prefetchText(ref)) failures++ }
         }
+        if (prefs.prayerButtonsOn) for (spec in com.hebrewcal.data.Tefillot.allPrayerSpecs(prefs.nusach)) prefetchSpec(spec)
+        // The siddur table texts (Birkat HaMazon, Kiddush...) open from the day sheet whatever the buttons.
+        for (spec in com.hebrewcal.data.Tefillot.tableSpecs(prefs.nusach)) prefetchSpec(spec)
 
         // Today's and tomorrow's reader texts for each picked segment (tomorrow covers the nightfall
         // rollover). The reader fetches single-aliyah ranges and a Tanya leg range, which the

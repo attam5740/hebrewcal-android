@@ -72,6 +72,12 @@ class TefillotTableTest {
         }
     }
 
+    @Test fun tableSpecsHaveNoDuplicates() {
+        val specs = Tefillot.tableSpecs(Nusach.ASHKENAZ)
+        assertEquals(specs.distinct(), specs)
+        assertTrue(specs.contains("Siddur Ashkenaz, Berachot, Birkat HaMazon"))
+    }
+
     private companion object {
         val OWN_BOOK = mapOf(
             Nusach.ASHKENAZ to "Siddur Ashkenaz,", Nusach.SEFARD to "Siddur Sefard,",
