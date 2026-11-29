@@ -63,6 +63,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/vnd.hebrewcal.settings" />
             </intent-filter>
+            <!-- Chat apps (WhatsApp, Telegram...) re-send a received file as generic binary or JSON, whatever
+                 the sender called it, so Share from there offers this app too; a file that is not
+                 settings is told so on the import screen. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/json" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
