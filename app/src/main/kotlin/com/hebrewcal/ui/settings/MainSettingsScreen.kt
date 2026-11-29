@@ -30,6 +30,7 @@ fun MainSettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateToZmanimSelection: () -> Unit,
     onNavigateToPersonalDates: () -> Unit,
+    onNavigateToShulTimes: () -> Unit,
     onRequestLocationPermission: () -> Unit,
     onSaveSettings: () -> Unit,
     onRestoreSettings: () -> Unit
@@ -286,6 +287,25 @@ fun MainSettingsScreen(
                             style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         val n = prefs.personalDates.size
                         Text(if (n == 0) "None yet" else "$n saved",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
+            }
+
+            // Shul times: the congregation's Shabbat schedule, printed on the shared Shabbat card.
+            OutlinedCard(modifier = Modifier.fillMaxWidth(), onClick = onNavigateToShulTimes) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("זמני בית הכנסת · Shul times",
+                            style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        val n = prefs.shulTimes.size
+                        Text(when (n) { 0 -> "None yet"; 1 -> "1 line"; else -> "$n lines" },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

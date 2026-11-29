@@ -53,6 +53,7 @@ class SettingsActivity : ComponentActivity() {
                             viewModel   = viewModel,
                             onNavigateToZmanimSelection = { navController.navigate("zmanim_selection") },
                             onNavigateToPersonalDates = { navController.navigate("personal_dates") },
+                            onNavigateToShulTimes = { navController.navigate("shul_times") },
                             onRequestLocationPermission = {
                                 locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                             },
@@ -81,6 +82,21 @@ class SettingsActivity : ComponentActivity() {
                             entryId       = id,
                             initialHebrew = prefill,
                             onDone        = { navController.popBackStack() }
+                        )
+                    }
+                    composable("shul_times") {
+                        ShulTimesScreen(
+                            viewModel = viewModel,
+                            onAdd     = { navController.navigate("shul_edit/new") },
+                            onEdit    = { navController.navigate("shul_edit/$it") },
+                            onBack    = { navController.popBackStack() }
+                        )
+                    }
+                    composable("shul_edit/{id}") { entry ->
+                        ShulLineEditor(
+                            viewModel = viewModel,
+                            lineId    = entry.arguments?.getString("id")?.takeIf { it != "new" },
+                            onDone    = { navController.popBackStack() }
                         )
                     }
                     composable("zmanim_selection") {

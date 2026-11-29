@@ -218,6 +218,25 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         notifyServiceRefresh()
     }
 
+    /** Replaces the whole shul schedule. */
+    fun saveShulLines(lines: List<ShulLine>) = viewModelScope.launch { writeShulLines(lines) }
+
+    /** Adds [line], or replaces the line with its id; Friday-evening lines stay ahead of Shabbat-day ones. */
+    fun addOrReplaceShulLine(line: ShulLine) = viewModelScope.launch {
+        val current = prefsRepo.preferences.first().shulTimes
+        val next = if (current.any { it.id == line.id }) current.map { if (it.id == line.id) line else it } else current + line
+        writeShulLines(next.sortedBy { it.day })
+    }
+
+    fun deleteShulLine(id: String) = viewModelScope.launch {
+        writeShulLines(prefsRepo.preferences.first().shulTimes.filterNot { it.id == id })
+    }
+
+    private suspend fun writeShulLines(lines: List<ShulLine>) {
+        prefsRepo.updateShulTimes(lines)
+        notifyServiceRefresh()
+    }
+
     private fun notifyServiceRefresh() {
         CalendarNotificationService.refresh(getApplication())
     }
