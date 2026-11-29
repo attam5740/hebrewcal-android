@@ -41,6 +41,8 @@ internal object CardLayout {
 
     /** Average glyph width as a share of the font size, for estimating where text wraps. */
     const val CHAR_WIDTH = 0.55f
+    /** Serif bold is wider: the title's own estimate. */
+    const val TITLE_CHAR_WIDTH = 0.6f
     /** Share of the width the footer's basis text takes when the credit sits beside it. */
     const val FOOTER_SHARE = 0.64f
 
@@ -62,7 +64,7 @@ internal object CardLayout {
     // Block heights (px) at scale 1.
     const val H_CANDLES = 84
     const val H_CAPTION = 44
-    const val H_TITLE_LINE = 92
+    const val H_TITLE_LINE = 104
     const val H_DATES_LINE = 44
     /** Gap above the city pill, the pill, and the gap below it. */
     const val H_CITY = 78
@@ -138,8 +140,8 @@ internal object CardLayout {
         if (card.credit == null) CONTENT_WIDTH else (CONTENT_WIDTH * FOOTER_SHARE).toInt()
 
     /** Estimated wrapped line count of [text] at [font] px in [width] px. */
-    fun lines(text: String, font: Float, width: Int, max: Int): Int =
-        ceil(text.length * font * CHAR_WIDTH / width).toInt().coerceIn(1, max)
+    fun lines(text: String, font: Float, width: Int, max: Int, charWidth: Float = CHAR_WIDTH): Int =
+        ceil(text.length * font * charWidth / width).toInt().coerceIn(1, max)
 
     /** The blocks at the largest scale that fits; at the smallest scale when nothing does. */
     fun blocks(card: Card): List<Block> = blocks(card, scaleFor(card))
@@ -151,7 +153,7 @@ internal object CardLayout {
         val out = mutableListOf<Block>()
         out += Block(px(H_CANDLES), Kind.CANDLES)
         out += Block(px(H_CAPTION), Kind.CAPTION)
-        val titleLines = lines(card.title, FONT_TITLE * scale, CONTENT_WIDTH, 3)
+        val titleLines = lines(card.title, FONT_TITLE * scale, CONTENT_WIDTH, 3, TITLE_CHAR_WIDTH)
         out += Block(px(H_TITLE_LINE) * titleLines, Kind.TITLE, lines = titleLines)
         val dateLines = lines(card.dayDates, FONT_DATES * scale, CONTENT_WIDTH, 2)
         out += Block(px(H_DATES_LINE) * dateLines, Kind.DATES, lines = dateLines)
@@ -191,6 +193,8 @@ object ShabbatCardRenderer {
         val rowName = if (print) 0xFF222222.toInt() else 0xFFDDD6C6.toInt()
         val rowTime = if (print) 0xFF111111.toInt() else 0xFFF4F1EA.toInt()
         val gold = 0xFFD4AF37.toInt()
+        /** Gold text is too faint on white: dark gold for the caption and section headers in print. */
+        val accentText = if (print) 0xFF7A5C00.toInt() else gold
         val tileTime = if (print) 0xFF111111.toInt() else 0xFFFFD255.toInt()
         val tileFill = if (print) 0x14D4AF37 else 0x14FFD255
         val tileStroke = if (print) 0xAAD4AF37.toInt() else 0x47FFD255
@@ -334,7 +338,7 @@ object ShabbatCardRenderer {
                     band(layout("🕯️🕯️", pt, cw, center), y, b.height)
                 }
                 CardLayout.Kind.CAPTION -> {
-                    val pt = paint(CardLayout.FONT_CAPTION * s, p.gold).apply { letterSpacing = if (he) 0.05f else 0.3f }
+                    val pt = paint(CardLayout.FONT_CAPTION * s, p.accentText).apply { letterSpacing = if (he) 0.05f else 0.3f }
                     band(fitted(CardLayout.caption(card), pt, cw, b.height.toFloat(), center), y, b.height)
                 }
                 CardLayout.Kind.TITLE -> {
@@ -348,7 +352,7 @@ object ShabbatCardRenderer {
                 CardLayout.Kind.CITY -> city(y)
                 CardLayout.Kind.TILES -> tiles(y, b.height)
                 CardLayout.Kind.SECTION -> {
-                    val pt = paint(CardLayout.FONT_SECTION * s, p.gold, Typeface.create(body, Typeface.BOLD))
+                    val pt = paint(CardLayout.FONT_SECTION * s, p.accentText, Typeface.create(body, Typeface.BOLD))
                         .apply { letterSpacing = if (he) 0.03f else 0.18f }
                     val l = layout(sections[b.section].title, pt, cw, start, oneLine = true)
                     at(l, side, y + b.height - l.height - 8f * s)
