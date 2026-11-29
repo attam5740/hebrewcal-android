@@ -14,7 +14,9 @@ import com.kosherjava.zmanim.util.GeoLocation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.util.Calendar
 import java.util.Date
@@ -22,6 +24,11 @@ import java.util.TimeZone
 
 class PrayerWindowsTest {
     private val tz = TimeZone.getTimeZone("America/New_York")
+
+    // JewishCalendar reads the day in the JVM's zone; pin it to the test city's so a UTC CI runner agrees.
+    private val savedZone = TimeZone.getDefault()
+    @Before fun pinZone() = TimeZone.setDefault(tz)
+    @After fun restoreZone() = TimeZone.setDefault(savedZone)
     private val lat = 40.7128
     private val lng = -74.0060
     private val all = PrayerButton.values().toSet()
