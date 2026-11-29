@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Daf Yomi: a Talmud page, Gemara in the centre column, commentary margins and lines beneath. 24x24 viewport centred at 12,12; same geometry as drawDaf. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+<!-- Daf Yomi: a Talmud page, Gemara in the centre column, commentary margins and lines beneath. Same geometry as drawDaf (centred at 12,12), with a small margin in the viewport so its dense page reads the same size as the other glyphs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="15.2dp" android:height="15.2dp" android:viewportWidth="15.2" android:viewportHeight="15.2">
+    <group android:translateX="-4.4" android:translateY="-4.2">
     <path android:pathData="M9.7,5.2 L14.3,5.2 L14.3,7.4 L9.7,7.4 Z" android:fillColor="#FFFFFFFF"/>
     <path android:pathData="M9.7,9.1 L14.3,9.1 M9.7,11.4 L14.3,11.4 M9.7,13.7 L14.3,13.7" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.15" android:fillColor="#00000000"/>
     <path android:pathData="M15.5,5.4 L18.6,5.4 M8.5,5.4 L5.4,5.4 M15.5,6.6 L18.6,6.6 M8.5,6.6 L5.4,6.6 M15.5,7.8 L18.6,7.8 M8.5,7.8 L5.4,7.8 M15.5,9.0 L18.6,9.0 M8.5,9.0 L5.4,9.0 M15.5,10.2 L18.6,10.2 M8.5,10.2 L5.4,10.2 M15.5,11.4 L18.6,11.4 M8.5,11.4 L5.4,11.4 M15.5,12.6 L18.6,12.6 M8.5,12.6 L5.4,12.6 M15.5,13.8 L18.6,13.8 M8.5,13.8 L5.4,13.8" android:strokeColor="#FFFFFFFF" android:strokeWidth="0.5" android:fillColor="#00000000"/>
     <path android:pathData="M5.4,15.8 L11.5,15.8 M12.5,15.8 L18.6,15.8 M5.4,17.0 L11.5,17.0 M12.5,17.0 L18.6,17.0 M5.4,18.2 L11.5,18.2 M12.5,18.2 L18.6,18.2" android:strokeColor="#FFFFFFFF" android:strokeWidth="0.5" android:fillColor="#00000000"/>
+</group>
 </vector>

@@ -604,7 +604,7 @@ fun MainSettingsScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Settings file", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "Save every setting to a file, or restore from one",
+                        "Save every setting, including personal dates, to a file, or restore from one",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

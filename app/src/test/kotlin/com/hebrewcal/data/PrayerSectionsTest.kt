@@ -28,4 +28,22 @@ class PrayerSectionsTest {
         assertEquals("כל הברכות הללו", PrayerSections.normalize("${o}כָּל הַבְּרָכוֹת הַלָּלוּ$c"))
         assertEquals("בהבראם", PrayerSections.normalize("בְּ${Instructions.SMALL_OPEN}הִ${Instructions.SMALL_CLOSE}בָּֽרְאָ֑ם"))
     }
+
+    @Test
+    fun aSectionsOwnBigTitleLineIsDropped() {
+        // Edot HaMizrach's Havdalah opens with "<big><b>סדר הבדלה</b></big>": the reader's heading already says it.
+        val big = "${Instructions.BIG_OPEN}סדר הבדלה${Instructions.BIG_CLOSE}"
+        val ref = "Siddur Edot HaMizrach, Havdalah, Havdala"
+        val units = PrayerSections.units(listOf(ref), listOf(listOf(
+            Verse(1, big, ""), Verse(2, "רִאשׁוֹן לְצִיּוֹן", "")
+        )))
+        assertEquals(listOf("רִאשׁוֹן לְצִיּוֹן"), units.single().verses.map { it.he })
+    }
+
+    @Test
+    fun bigVocalizedPrayerTextIsKept() {
+        val big = "${Instructions.BIG_OPEN}בָּרוּךְ אַתָּה${Instructions.BIG_CLOSE}"
+        val units = PrayerSections.units(listOf("Siddur X, Y"), listOf(listOf(Verse(1, big, ""))))
+        assertEquals(1, units.single().verses.size)
+    }
 }

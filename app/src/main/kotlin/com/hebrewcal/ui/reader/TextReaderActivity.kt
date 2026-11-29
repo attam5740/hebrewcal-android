@@ -36,7 +36,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.text.ClickableText
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -134,6 +134,7 @@ class TextReaderActivity : ComponentActivity() {
             val contentInteractionSource = remember { MutableInteractionSource() }
             val segments by vm.segments.collectAsState()
             val haftarahChoices by vm.haftarahChoices.collectAsState()
+            val commentary by vm.commentary.collectAsState()
             val byAliyot = partitionByAliyot(byAliyotChoice, state.openAliyah)
             // What this segment offers: a toggle it lacks is hidden, and its setting does not apply.
             val opts = DisplayOptions.forMode(state.mode)
@@ -243,7 +244,10 @@ class TextReaderActivity : ComponentActivity() {
                                 onExtendUp = { vm.extendUp() },
                                 onExtendDown = { vm.extendDown() },
                                 onPrependConsumed = { vm.consumedPrepend() },
-                                onZoom = { factor -> textSize = (textSize * factor).coerceIn(14f, 40f) }
+                                onZoom = { factor -> textSize = (textSize * factor).coerceIn(14f, 40f) },
+                                onHoldVerse = if (state.mode in COMMENTARY_MODES) { section, chapter, verse, extra ->
+                                    vm.openCommentary(section, chapter, verse, extra, textMode != MODE_EN)
+                                } else null
                             )
                         }
                     }
@@ -269,6 +273,10 @@ class TextReaderActivity : ComponentActivity() {
                         onPick = { m, ref, title, aliyot -> showNav = false; vm.navigateTo(m, ref, title, aliyot) },
                         onDismiss = { showNav = false }
                     )
+                }
+                commentary?.let { c ->
+                    androidx.activity.compose.BackHandler { vm.closeCommentary() }
+                    CommentaryPopup(c, textMode != MODE_EN, textSize, onToggle = { vm.toggleCommentator(it) }, onDismiss = { vm.closeCommentary() })
                 }
                 // A festival week with several haftarot: the first is open, the others are offered.
                 if (haftarahChoices.isNotEmpty()) HaftarahChooser(
@@ -297,6 +305,20 @@ class TextReaderActivity : ComponentActivity() {
         const val EXTRA_ADVANCED_DATE = "advanced_date"
         /** With mode "learning": the [LearningPick] name of the segment to open on; else the first pick. */
         const val EXTRA_SEGMENT = "segment"
+
+        /** The Havdalah text, as the notification's Havdalah button opens it (from the widget and the day sheet). */
+        fun havdalahIntent(
+            context: android.content.Context, nusach: com.hebrewcal.data.Nusach, language: com.hebrewcal.data.CalendarLanguage
+        ) = android.content.Intent(context, TextReaderActivity::class.java).apply {
+            val hebrew = language == com.hebrewcal.data.CalendarLanguage.HEBREW
+            putExtra(EXTRA_MODE, "tefillah")
+            putExtra(EXTRA_REF, com.hebrewcal.data.Tefillot.havdalahRefs(nusach).joinToString(com.hebrewcal.data.Tefillot.REF_SEPARATOR))
+            putExtra(EXTRA_TITLE, if (hebrew) "הבדלה" else "Havdalah")
+            putExtra(EXTRA_LANG, language.name)
+            putExtra(EXTRA_NIKKUD, true)
+            putExtra(EXTRA_TEAMIM, false)
+            data = android.net.Uri.parse("hebrewcal://reader/prayer/havdalah")
+        }
     }
 }
 
@@ -359,6 +381,90 @@ private fun HaftarahChooser(readings: List<Reading>, hebrew: Boolean, onPick: (R
             readings.forEach { r ->
                 Text(if (hebrew) r.nameHe else r.nameEn, color = INACTIVE, fontSize = 16.sp,
                     modifier = Modifier.fillMaxWidth().clickable { onPick(r) }.padding(horizontal = 12.dp, vertical = 10.dp))
+            }
+        }
+    }
+}
+
+/** Reader modes whose text Sefaria has commentaries on (not Tanya or the siddur). */
+private val COMMENTARY_MODES = setOf("tehillim", "parsha", "haftarah", "daf")
+
+/**
+ * The commentaries on a held verse or Daf passage, over the dimmed reader: each commentator a
+ * gold heading that folds open to its words (fetched when first opened). Tapping outside or ✕ closes it.
+ */
+@Composable
+private fun CommentaryPopup(
+    c: ReaderViewModel.CommentaryState, hebrew: Boolean, sizeSp: Float,
+    onToggle: (String) -> Unit, onDismiss: () -> Unit
+) {
+    val muted = Color(0xFFAA9977)
+    CompositionLocalProvider(LocalLayoutDirection provides if (hebrew) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+        Box(
+            Modifier.fillMaxSize().background(Color(0x99000000))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() },
+            Alignment.Center
+        ) {
+            Column(
+                Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.8f).clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xF0202020))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        (if (hebrew) "מפרשים · " else "Commentaries · ") + c.title,
+                        color = ACTIVE_GOLD, fontSize = 15.sp, modifier = Modifier.weight(1f)
+                    )
+                    Text("✕", color = INACTIVE, fontSize = 18.sp, modifier = Modifier.clickable { onDismiss() }.padding(8.dp))
+                }
+                when {
+                    c.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = ACTIVE_GOLD) }
+                    c.commentators.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                        Text(
+                            if (c.error != null) (if (hebrew) "אין חיבור לאינטרנט" else "No internet connection")
+                            else if (hebrew) "אין מפרשים לפסוק זה" else "No commentaries on this verse",
+                            color = INACTIVE, fontSize = 14.sp
+                        )
+                    }
+                    else -> LazyColumn(Modifier.fillMaxSize()) {
+                        c.commentators.forEach { com ->
+                            val open = com.titleEn in c.open
+                            item(key = "h:" + com.titleEn) {
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { onToggle(com.titleEn) }.padding(top = 10.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(if (open) "▾" else if (hebrew) "◂" else "▸", color = ACTIVE_GOLD, fontSize = (sizeSp * 0.75f).sp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(if (hebrew) com.titleHe else com.titleEn, color = ACTIVE_GOLD, fontSize = (sizeSp * 0.85f).sp)
+                                }
+                            }
+                            if (open) {
+                                val entries = c.texts[com.titleEn]
+                                when {
+                                    com.titleEn in c.failed -> item(key = "f:" + com.titleEn) {
+                                        Text(if (hebrew) "אין חיבור לאינטרנט" else "No internet connection", color = muted, fontSize = 13.sp)
+                                    }
+                                    entries == null -> item(key = "l:" + com.titleEn) {
+                                        CircularProgressIndicator(color = ACTIVE_GOLD, modifier = Modifier.padding(6.dp).size(18.dp), strokeWidth = 2.dp)
+                                    }
+                                    else -> items(entries, key = { "e:" + com.titleEn + ":" + it.ref }) { e ->
+                                        // Hebrew when the reader is in Hebrew and the comment has it; else the English.
+                                        val body = if (hebrew) e.he.ifBlank { e.en } else e.en.ifBlank { e.he }
+                                        Text(
+                                            body, color = Color.White, fontSize = (sizeSp * 0.8f).sp,
+                                            lineHeight = (sizeSp * 0.8f * 1.6f).sp,
+                                            style = TextStyle(textDirection = TextDirection.Content),
+                                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        item { Text(if (hebrew) "מקור: ספריא" else "Source: Sefaria", color = muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp)) }
+                    }
+                }
             }
         }
     }
@@ -523,7 +629,12 @@ private fun ReaderBody(
     onExtendUp: () -> Unit = {},
     onExtendDown: () -> Unit = {},
     onPrependConsumed: () -> Unit = {},
-    onZoom: (Float) -> Unit = {}
+    onZoom: (Float) -> Unit = {},
+    /**
+     * A verse (or Daf passage) held down: its reader section index, chapter, verse number, and whether
+     * it is in the Elul Tehillim below the day's text. Null where there is nothing to show (prayers, Tanya).
+     */
+    onHoldVerse: ((section: Int, chapter: Int, verse: Int, extra: Boolean) -> Unit)? = null
 ) {
     // Saveable: inside the activity's per-segment state holder it survives switching segments.
     val listState = rememberLazyListState()
@@ -531,6 +642,7 @@ private fun ReaderBody(
     val tikkun = textMode == MODE_TIKKUN
     val gematria = remember { HebrewDateFormatter() }
     val stam = remember { FontFamily(Font(R.font.stam_ashkenaz)) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     // Heading accent follows the source, matching the widget pills: amber for Tehillim, mint for Torah/haftarah.
     // Heading accent follows the banner: amber for Tehillim and Torah, mint only for haftarah.
     val accent = if (mode == "haftarah") MINT else ACTIVE_GOLD
@@ -772,7 +884,12 @@ private fun ReaderBody(
                     }
                     // Tap a verse to read just that verse in the other language; tap again to
                     // switch back. The scroll layout has no translation, so tikkun ignores taps.
-                    ClickableText(
+                    // Holding a verse (a passage on the Daf) opens its commentaries.
+                    var textLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+                    fun verseAt(pos: Offset): String? = textLayout?.getOffsetForPosition(pos)?.let { o ->
+                        paragraph.getStringAnnotations("verse", o, o).firstOrNull()?.item
+                    }
+                    Text(
                         paragraph,
                         style = TextStyle(
                             color = Color.White,
@@ -782,18 +899,38 @@ private fun ReaderBody(
                             textDirection = TextDirection.Content,
                             fontFamily = if (tikkun) stam else null
                         ),
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { offset ->
-                            if (!tikkun) paragraph.getStringAnnotations("verse", offset, offset)
-                                .firstOrNull()?.let { a ->
-                                    flippedVerses = if (a.item in flippedVerses) flippedVerses - a.item
-                                        else flippedVerses + a.item
+                        onTextLayout = { textLayout = it },
+                        modifier = Modifier.fillMaxWidth().pointerInput(paragraph, tikkun, onHoldVerse) {
+                            detectTapGestures(
+                                onTap = { pos ->
+                                    if (!tikkun) verseAt(pos)?.let { key ->
+                                        flippedVerses = if (key in flippedVerses) flippedVerses - key else flippedVerses + key
+                                    }
+                                },
+                                onLongPress = onHoldVerse?.let { hold ->
+                                    { pos: Offset ->
+                                        // The key is "<m|e>:<section index>:<chapter>:<verse>" (e: Elul Tehillim).
+                                        verseAt(pos)?.split(':')?.takeIf { it.size == 4 }?.let { k ->
+                                            val sec = k[1].toIntOrNull(); val ch = k[2].toIntOrNull(); val v = k[3].toIntOrNull()
+                                            if (sec != null && ch != null && v != null) {
+                                                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                                hold(sec, ch, v, k[0] == "e")
+                                            }
+                                        }
+                                    }
                                 }
+                            )
                         }
                     )
                     }
                 }
                 item { Text(if (hebrew) "מקור: ספריא" else "Source: Sefaria", color = Color(0xFFAA9977), fontSize = 11.sp, modifier = Modifier.padding(16.dp)) }
+                if (onHoldVerse != null && !tikkun) item {
+                    Text(
+                        if (hebrew) "לחיצה ארוכה על פסוק מציגה את מפרשיו" else "Press and hold a verse to see its commentaries",
+                        color = Color(0xFFAA9977), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                    )
+                }
                 if (mode == "daf") {
                     // The licence for whatever kinds of text are on screen (Bavli, Mishnah, Yerushalmi).
                     items(SegmentPortions.creditFor(text.chapters.map { it.number })) { line ->

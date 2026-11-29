@@ -103,6 +103,17 @@ class ReaderWindowProphetsTest {
         assertEquals("I Samuel", ReaderWindows.fromRef("I_Samuel.5.1-5.10", text).bookEn)
     }
 
+    @Test fun eachChapterKnowsItsBookAcrossABookBoundary() {
+        // Obadiah 1 then Jonah 1-2: the chapter number resets where the book changes.
+        val w = ReaderWindow(
+            bookEn = "Jonah", firstBookEn = "Obadiah",
+            chapters = listOf(1, 1, 2).map { Chapter(it, listOf(Verse(1, "א", "a"))) },
+            firstChapter = 1, lastChapter = 2, firstPartial = false, lastPartial = false
+        )
+        assertEquals(listOf("Obadiah", "Jonah", "Jonah"), ReaderWindows.booksOf(w))
+        assertEquals(listOf("Isaiah", "Isaiah"), ReaderWindows.booksOf(window("Isaiah", 40, 41)))
+    }
+
     @Test fun aPartialLastChapterIsRefetchedFirst() {
         assertEquals("Obadiah" to 1, ReaderWindows.nextFetch(window("Obadiah", 1, lastPartial = true)))
     }

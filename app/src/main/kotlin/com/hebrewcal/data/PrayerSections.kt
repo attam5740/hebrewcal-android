@@ -149,6 +149,21 @@ object PrayerSections {
     fun normalize(he: String): String =
         SPACES.replace(MARKS.replace(Instructions.strip(TAGS.replace(he, "")).replace('\u05BE', ' '), ""), " ").trim()
 
+    private val VOWEL = Regex("[\\u05B0-\\u05BC\\u05C1\\u05C2\\u05C7]")
+
+    /**
+     * A section's own title printed as its first paragraph ("<big><b>סדר הבדלה</b></big>"): a few
+     * unvowelled words, all in large print. The reader draws the section's heading, so it is dropped
+     * (shown, it would read as a grey instruction repeating the heading).
+     */
+    private fun isTitleLine(he: String): Boolean {
+        val t = TAGS.replace(he, "").trim()
+        if (t.length < 2 || t.first() != Instructions.BIG_OPEN || t.last() != Instructions.BIG_CLOSE) return false
+        val inner = t.substring(1, t.length - 1)
+        if (inner.any { it == Instructions.BIG_OPEN || it == Instructions.BIG_CLOSE } || VOWEL.containsMatchIn(inner)) return false
+        return Instructions.strip(inner).trim().split(SPACES).size <= 4
+    }
+
     /** A finished part of the reader: its heading (null: the first section's own) and its paragraphs. */
     data class Unit(val title: SectionTitle?, val firstRef: Int, val verses: List<Verse>)
 
@@ -163,7 +178,8 @@ object PrayerSections {
                 val rules = SPLITS[refs[k]].orEmpty()
                 var next = 0
                 var seen = 0
-                for (v in paragraphs[k]) {
+                for ((n, v) in paragraphs[k].withIndex()) {
+                    if (n == 0 && isTitleLine(v.he)) continue
                     val rule = rules.getOrNull(next)
                     if (rule != null && normalize(v.he).startsWith(rule.marker) && ++seen == rule.occurrence) {
                         if (cur.isNotEmpty()) { out += Unit(title, firstRef, cur); cur = mutableListOf() }

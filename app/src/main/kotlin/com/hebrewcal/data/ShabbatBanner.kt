@@ -41,4 +41,13 @@ object ShabbatBanner {
             else -> null
         }
     }
+
+    /** Whether [text] is showing the "Shabbat Shalom · Havdalah" form (the one that opens the Havdalah text). */
+    fun showsHavdalah(times: ShabbatTimesResult?, nowMs: Long): Boolean {
+        if (times == null) return false
+        val cl = times.candleLighting
+        val hav = times.havdalah ?: return false
+        if (cl != null && nowMs < cl.time) return false
+        return nowMs < hav.time && (cl != null || times.isShabbat || times.isYomTov)
+    }
 }

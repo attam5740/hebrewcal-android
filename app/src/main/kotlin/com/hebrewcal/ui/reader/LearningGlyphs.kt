@@ -61,9 +61,9 @@ internal fun DrawScope.drawScroll(c: Offset, color: Color) {
     }
 }
 
-/** Three nested chevrons (the Chabad menorah) under a single flame. */
+/** Three nested chevrons (the Chabad menorah) under a single flame, set close above them. */
 internal fun DrawScope.drawMenorah(c: Offset, color: Color) {
-    val top = c.y - 0.4.dp.toPx()
+    val top = c.y - 1.0.dp.toPx()
     for (hw in listOf(7.2f, 4.8f, 2.4f)) {
         val p = Path().apply {
             moveTo(c.x - hw.dp.toPx(), top)
@@ -72,7 +72,7 @@ internal fun DrawScope.drawMenorah(c: Offset, color: Color) {
         }
         drawPath(p, color, style = Stroke(1.25f.dp.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Round))
     }
-    val fy = c.y - 4.4.dp.toPx()
+    val fy = c.y - 3.8.dp.toPx()
     val flame = Path()
     for (deg in 0 until 360 step 12) {
         val a = Math.toRadians(deg.toDouble())

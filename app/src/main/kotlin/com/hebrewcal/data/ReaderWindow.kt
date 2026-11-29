@@ -81,6 +81,20 @@ object ReaderWindows {
         )
     }
 
+    /**
+     * The book of each of [w]'s chapters, in order: from [ReaderWindow.firstBookEn], moving to the next
+     * book of the reading order wherever the chapter number does not go up (Obadiah 1, Jonah 1).
+     */
+    fun booksOf(w: ReaderWindow): List<String> {
+        val order = sequence(w.firstBookEn)
+        var i = order.indexOf(w.firstBookEn)
+        var book = w.firstBookEn
+        return w.chapters.mapIndexed { k, ch ->
+            if (k > 0 && ch.number <= w.chapters[k - 1].number && i >= 0 && i + 1 < order.size) book = order[++i]
+            book
+        }
+    }
+
     fun nextFetch(w: ReaderWindow): Pair<String, Int>? {
         if (w.lastPartial) return w.bookEn to w.lastChapter
         val count = chapterCount(w.bookEn)

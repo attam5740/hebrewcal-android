@@ -11,16 +11,25 @@ class LearningToggleLayoutTest {
         assertEquals(Mode.FULL, LearningToggleLayout.mode(1000f, full5, 24f, 16f))
     }
 
-    @Test fun shrinksBeforeDroppingLabels() {
-        val at14 = List(5) { 80f }
-        val at11 = List(5) { 60f }
-        assertEquals(Mode.SHRUNK, LearningToggleLayout.mode(470f, at14, 24f, 16f, at11))
+    @Test fun labelsGoUnderTheGlyphsWhenTheyDoNotFitInline() {
+        val inline = List(5) { 80f }
+        val small = List(5) { 50f }
+        // Inline needs 5 * (24 + 80) + 16 = 536; stacked needs 5 * 50 + 16 = 266.
+        assertEquals(Mode.STACKED, LearningToggleLayout.mode(470f, inline, 24f, 16f, small))
+    }
+
+    @Test fun aStackedSegmentIsAsWideAsItsGlyphAtLeast() {
+        val inline = List(5) { 80f }
+        val small = List(5) { 10f }
+        // The glyph (24) is wider than the small label: 5 * 24 + 16 = 136.
+        assertEquals(Mode.STACKED, LearningToggleLayout.mode(140f, inline, 24f, 16f, small))
+        assertEquals(Mode.GLYPH_ONLY, LearningToggleLayout.mode(130f, inline, 24f, 16f, small))
     }
 
     @Test fun glyphOnlyWhenEvenSmallLabelsDoNotFit() {
-        val at14 = List(5) { 80f }
-        val at11 = List(5) { 60f }
-        assertEquals(Mode.GLYPH_ONLY, LearningToggleLayout.mode(250f, at14, 24f, 16f, at11))
+        val inline = List(5) { 80f }
+        val small = List(5) { 60f }
+        assertEquals(Mode.GLYPH_ONLY, LearningToggleLayout.mode(250f, inline, 24f, 16f, small))
     }
 
     @Test fun singleSegmentIsFull() {

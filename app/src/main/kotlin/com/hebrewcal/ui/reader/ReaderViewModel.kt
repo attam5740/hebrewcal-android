@@ -9,6 +9,7 @@ import com.hebrewcal.data.DafSequence
 import com.hebrewcal.data.ElulTehillim
 import com.hebrewcal.data.LearningPick
 import com.hebrewcal.data.NavBooks
+import com.hebrewcal.data.Commentaries
 import com.hebrewcal.data.ParshaRef
 import com.hebrewcal.data.Reading
 import com.hebrewcal.data.ReaderWindow
@@ -29,6 +30,7 @@ import java.time.LocalDate
 import java.util.Date
 import java.util.TimeZone
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -132,6 +134,102 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     private var latestPrefs: UserPreferences? = null
     /** Set when the Haftarah segment opens on a week with several haftarot: the UI offers the choice. */
     val haftarahChoices = MutableStateFlow<List<Reading>>(emptyList())
+
+    /**
+     * The commentary popup of a verse (or Daf passage) held down: its heading, the commentators, which
+     * are open, and the words of those fetched so far (a missing key is still loading).
+     */
+    data class CommentaryState(
+        val ref: String,
+        val title: String,
+        val loading: Boolean = true,
+        val commentators: List<Commentaries.Commentator> = emptyList(),
+        val open: Set<String> = emptySet(),
+        val texts: Map<String, List<Commentaries.Entry>> = emptyMap(),
+        val failed: Set<String> = emptySet(),
+        val error: String? = null
+    )
+    val commentary = MutableStateFlow<CommentaryState?>(null)
+    /** The popup's fetches: cancelled together when it closes or another verse is held. */
+    private var commentaryScope: kotlinx.coroutines.CoroutineScope? = null
+
+    /**
+     * Opens the popup for verse [verse] of [chapter], held in reader section [section] ([extra]: the
+     * Elul Tehillim below the day's text). Where Sefaria has no commentaries (Tanya, prayers) nothing opens.
+     */
+    fun openCommentary(section: Int, chapter: Int, verse: Int, extra: Boolean, hebrew: Boolean) {
+        val book = (if (extra) "Psalms" else bookOfChapter(section, chapter)) ?: return
+        val ref = Commentaries.verseRef(book, chapter, verse) ?: return
+        commentaryScope?.cancel()
+        val scope = kotlinx.coroutines.CoroutineScope(
+            viewModelScope.coroutineContext + kotlinx.coroutines.SupervisorJob(viewModelScope.coroutineContext[Job])
+        )
+        commentaryScope = scope
+        commentary.value = CommentaryState(ref, commentaryTitle(book, chapter, verse, hebrew))
+        scope.launch {
+            val result = repo.fetchCommentators(ref)
+            val list = result.getOrDefault(emptyList())
+            val open = Commentaries.initiallyOpen(list)
+            updateCommentary(ref) {
+                it.copy(loading = false, commentators = list, open = open, error = if (result.isFailure) OFFLINE else null)
+            }
+            list.filter { it.titleEn in open }.forEach { launch { loadComments(ref, it) } }
+        }
+    }
+
+    /** Opens or folds commentator [titleEn]; its words are fetched the first time it opens. */
+    fun toggleCommentator(titleEn: String) {
+        val cur = commentary.value ?: return
+        val opening = titleEn !in cur.open
+        commentary.value = cur.copy(open = if (opening) cur.open + titleEn else cur.open - titleEn)
+        val c = cur.commentators.firstOrNull { it.titleEn == titleEn } ?: return
+        if (opening && (titleEn !in cur.texts || titleEn in cur.failed)) {
+            commentary.value = commentary.value?.copy(failed = cur.failed - titleEn)
+            commentaryScope?.launch { loadComments(cur.ref, c) }
+        }
+    }
+
+    private suspend fun loadComments(ref: String, c: Commentaries.Commentator) {
+        val results = kotlinx.coroutines.coroutineScope { c.refs.map { r -> async { repo.fetchComment(r) } }.map { it.await() } }
+        val entries = results.mapNotNull { it.getOrNull() }.filter { it.he.isNotBlank() || it.en.isNotBlank() }
+        updateCommentary(ref) {
+            if (entries.isEmpty() && results.any { r -> r.isFailure }) it.copy(failed = it.failed + c.titleEn)
+            else it.copy(texts = it.texts + (c.titleEn to entries))
+        }
+    }
+
+    /** Applies [f] to the popup only if it still shows [ref] (a newer hold may have replaced it). */
+    private fun updateCommentary(ref: String, f: (CommentaryState) -> CommentaryState) {
+        val cur = commentary.value ?: return
+        if (cur.ref == ref) commentary.value = f(cur)
+    }
+
+    /**
+     * The book of [chapter] as shown in reader section [section]: the window can span books (Obadiah 1
+     * then Jonah 1), so a chapter number seen twice is told apart by its section.
+     */
+    private fun bookOfChapter(section: Int, chapter: Int): String? {
+        val w = window ?: return _state.value.bookNameEn
+        val books = ReaderWindows.booksOf(w)
+        val hits = w.chapters.indices.filter { w.chapters[it].number == chapter }
+        val k = if (hits.size > 1 && section in hits) section else hits.firstOrNull() ?: return null
+        return books.getOrNull(k)
+    }
+
+    private fun commentaryTitle(book: String, chapter: Int, verse: Int, hebrew: Boolean): String {
+        val g = com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter()
+        fun n(v: Int) = if (hebrew) g.formatHebrewNumber(v) else v.toString()
+        if (book == DafSequence.BOOK) return DafSequence.header(chapter, hebrew) + " · " + n(verse)
+        val b = book.replace('_', ' ')
+        val name = if (!hebrew) b else when (b) {
+            "Psalms" -> "תהילים"
+            else -> TorahNavigation.BOOKS.firstOrNull { it.en == b }?.he
+                ?: NavBooks.PROPHETS.flatMap { it.books }.firstOrNull { it.ref == b }?.he ?: b
+        }
+        return "$name ${n(chapter)}:${n(verse)}"
+    }
+
+    fun closeCommentary() { commentaryScope?.cancel(); commentaryScope = null; commentary.value = null }
 
     init {
         viewModelScope.launch {

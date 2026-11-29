@@ -98,6 +98,23 @@ class SefariaRepository(context: Context) {
     }
 
     /** True when [ref]'s text is already on disk under the same key [fetchText] reads. */
+    /** Who comments on [verseRef] ([Commentaries.verseRef]); a cached copy when offline. */
+    suspend fun fetchCommentators(verseRef: String): Result<List<Commentaries.Commentator>> = withContext(Dispatchers.IO) {
+        cachedGet(Commentaries.linksUrl(verseRef), "links_$verseRef").map(Commentaries::parseLinks)
+    }
+
+    /** One commentator's words on a verse ([Commentaries.Commentator.refs]); a cached copy when offline. */
+    suspend fun fetchComment(ref: String): Result<Commentaries.Entry> = withContext(Dispatchers.IO) {
+        cachedGet(Commentaries.textUrl(ref), "comment_$ref").map { Commentaries.parseText(ref, it) }
+    }
+
+    /** [url]'s body, saved under [name] and read back from there when the network fails. */
+    private suspend fun cachedGet(url: String, name: String): Result<String> {
+        val file = File(cacheDir, name.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".json")
+        return runCatching { httpGet(url).also { file.writeAtomically(it) } }
+            .recoverCatching { if (file.exists()) file.readText() else throw it }
+    }
+
     fun isCached(ref: String): Boolean = textCacheFile(ref).exists()
 
     /** Downloads [ref] into the cache unless it is already there. */

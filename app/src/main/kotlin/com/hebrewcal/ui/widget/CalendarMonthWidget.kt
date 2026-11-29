@@ -3,6 +3,8 @@ package com.hebrewcal.ui.widget
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -81,12 +83,15 @@ internal fun anchorFrom(s: Preferences, today: LocalDate): MonthAnchor {
 class CalendarMonthWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = runCatching { UserPreferencesRepository(context).preferences.first() }
+        val prefsRepo = UserPreferencesRepository(context)
+        val initialPrefs = runCatching { prefsRepo.preferences.first() }
             .onFailure { if (it is CancellationException) throw it }
             .onFailure { Log.e(TAG, "widget prefs read failed; using defaults", it) }
             .getOrDefault(UserPreferences())
 
         provideContent {
+            // Followed, not read once: update() only recomposes a running session.
+            val prefs by prefsRepo.preferences.collectAsState(initialPrefs)
             val today = LocalDate.now()
             val anchor = anchorFrom(currentState<Preferences>(), today)
             val grid = runCatching {

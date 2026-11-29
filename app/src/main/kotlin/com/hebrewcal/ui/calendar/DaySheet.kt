@@ -88,6 +88,8 @@ fun DaySheet(
             putStringArrayListExtra(TextReaderActivity.EXTRA_ALIYOT, ArrayList(aliyot))
         }
 
+    fun openHavdalah() = onOpen(TextReaderActivity.havdalahIntent(ctx, prefs.nusach, prefs.language))
+
     var showCompass by remember { mutableStateOf(false) }
 
     if (showCompass && d.hasLocation) {
@@ -157,11 +159,11 @@ fun DaySheet(
                             val havStr = timeFormat.format(hav)
                             val rtStr = st.havdalahRt?.let { timeFormat.format(it) }
                             Text(
-                                "🍷 " + ShabbatTimes.formatHavdalah(hebrew, havStr, rtStr),
+                                "🍷 " + ShabbatTimes.formatHavdalah(hebrew, havStr, rtStr) + "  ›",
                                 color = ACTIVE_GOLD,
                                 fontSize = 15.sp,
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                modifier = Modifier.padding(top = 6.dp)
+                                modifier = Modifier.padding(top = 6.dp).clickable { openHavdalah() }
                             )
                         }
                     } else {
@@ -265,10 +267,15 @@ fun DaySheet(
                     )
                 }
                 // Plain rows: no past/next highlighting, since this day may not be today.
+                // Havdalah's rows open the Havdalah text, like the notification's button.
                 d.zmanim.forEach { z ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                        Text(if (hebrew) com.hebrewcal.data.ZmanimKeys.hebrewName(z.key) else z.displayName, color = INACTIVE, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        Text(z.timeString, color = Color.White, fontSize = 13.sp)
+                    val havdalah = z.key == com.hebrewcal.data.ZmanimKeys.HAVDALAH || z.key == com.hebrewcal.data.ZmanimKeys.HAVDALAH_RT
+                    Row(Modifier.fillMaxWidth().let { if (havdalah) it.clickable { openHavdalah() } else it }.padding(vertical = 3.dp)) {
+                        Text(
+                            if (hebrew) com.hebrewcal.data.ZmanimKeys.hebrewName(z.key) else z.displayName,
+                            color = if (havdalah) ACTIVE_GOLD else INACTIVE, fontSize = 13.sp, modifier = Modifier.weight(1f)
+                        )
+                        Text(z.timeString + if (havdalah) "  ›" else "", color = Color.White, fontSize = 13.sp)
                     }
                 }
             }

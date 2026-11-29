@@ -103,4 +103,13 @@ class ShabbatBannerTest {
         assertEquals("Shabbat Shalom · Havdalah \u206617:30\u2069", text(t, at(12, 0)))
         assertNull(text(t, at(17, 30)))
     }
+
+    @Test fun onlyTheShabbatShalomFormLinksToHavdalah() {
+        val t = times()
+        assertEquals(false, ShabbatBanner.showsHavdalah(t, at(10, 0).time))   // candle lighting
+        assertEquals(true, ShabbatBanner.showsHavdalah(t, at(16, 30).time))   // Shabbat Shalom · Havdalah
+        assertEquals(false, ShabbatBanner.showsHavdalah(t, at(18, 0).time))   // after Havdalah: no banner
+        assertEquals(false, ShabbatBanner.showsHavdalah(times(hav = null), at(16, 30).time))
+        assertEquals(false, ShabbatBanner.showsHavdalah(null, at(16, 30).time))
+    }
 }

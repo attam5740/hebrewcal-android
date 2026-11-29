@@ -3,6 +3,12 @@ package com.hebrewcal.ui.widget
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -93,16 +99,32 @@ class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) 
     override val sizeMode = SizeMode.Responsive(setOf(SMALL_SIZE, LARGE_SIZE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefsRepo  = UserPreferencesRepository(context)
-        val calRepo    = HebrewCalendarRepository()
-        val zmanimRepo = ZmanimRepository()
-
-        val prefs = runCatching { prefsRepo.preferences.first() }
+        val prefsRepo = UserPreferencesRepository(context)
+        val initialPrefs = runCatching { prefsRepo.preferences.first() }
             .onFailure { if (it is CancellationException) throw it }
             .onFailure { Log.e(TAG, "widget prefs read failed; using defaults", it) }
             .getOrDefault(UserPreferences())
+        val initial = build(context, initialPrefs)
 
-        val content: (@Composable () -> Unit) = runCatching {
+        provideContent {
+            // Glance keeps a session alive for a while and update() only recomposes it, so content
+            // loaded here once would go stale: rebuild whenever the settings differ from those the
+            // shown content was built from (picks, personal dates, language, ...).
+            val prefs by prefsRepo.preferences.collectAsState(initialPrefs)
+            var built by remember { mutableStateOf(initialPrefs to initial) }
+            LaunchedEffect(prefs) {
+                if (prefs != built.first) built = prefs to build(context, prefs)
+            }
+            built.second()
+        }
+    }
+
+    /** Everything the widget shows for [prefs] at this moment, or a date-only fallback if that fails. */
+    private suspend fun build(context: Context, prefs: UserPreferences): @Composable () -> Unit {
+        val calRepo    = HebrewCalendarRepository()
+        val zmanimRepo = ZmanimRepository()
+
+        return runCatching {
             val now      = Date()
             val timeZone = TimeZone.getDefault()
 
@@ -160,7 +182,9 @@ class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) 
                 .onFailure { Log.e(TAG, "learning labels failed", it) }
                 .getOrDefault(prefs.orderedPicks().associateWith { null })
 
-            // Same banner as the lockscreen notification; best-effort like the pill data.
+            // Same banner as the lockscreen notification; best-effort like the pill data. Its
+            // "Shabbat Shalom · Havdalah" form opens the Havdalah text.
+            var havdalahBanner = false
             val shabbatBanner = if (prefs.showShabbatBanner &&
                 prefs.zmanimManualLat != 0.0 && prefs.zmanimManualLng != 0.0
             ) {
@@ -174,6 +198,7 @@ class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) 
                         candleLightingOffsetMinutes = prefs.candleLightingOffsetMinutes,
                         havdalahOpinion             = prefs.havdalahOpinion
                     )
+                    havdalahBanner = ShabbatBanner.showsHavdalah(st, now.time)
                     ShabbatBanner.text(st, now.time, hebrew, prefs.zmanimTimeFormat)
                 }.onFailure { Log.e(TAG, "shabbat banner failed", it) }.getOrNull()
             } else null
@@ -197,6 +222,7 @@ class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) 
                     elulRef       = elulRef ?: "",
                     advancedDate  = chitasDate,
                     shabbatBanner = shabbatBanner,
+                    havdalahBanner = havdalahBanner,
                     personal      = personal
                 )
             }
@@ -223,8 +249,6 @@ class HebrewDateWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) 
                 }
             })
         }
-
-        provideContent { content() }
     }
 }
 
@@ -239,8 +263,10 @@ fun HebrewDateWidgetContent(
     elulRef: String = "",
     advancedDate: String = "",
     shabbatBanner: String? = null,
+    havdalahBanner: Boolean = false,
     personal: List<AgendaItem> = emptyList()
 ) {
+    val openHavdalah = androidx.glance.appwidget.action.actionStartActivity(TextReaderActivity.havdalahIntent(context, prefs.nusach, prefs.language))
     val goldColor      = ColorProvider(Color(0xFFD4AF37))
     val pillColor      = ColorProvider(Color(0xFFFFD255))
     val parchmentColor = ColorProvider(Color(0xFFE8D5B7))
@@ -315,6 +341,7 @@ fun HebrewDateWidgetContent(
                         fontWeight = FontWeight.Medium
                     ),
                     modifier = GlanceModifier.padding(top = 4.dp)
+                        .let { if (havdalahBanner) it.clickable(openHavdalah) else it }
                 )
             }
 
@@ -334,7 +361,11 @@ fun HebrewDateWidgetContent(
             val nextZman = zmanimData?.entries?.firstOrNull { it.isNext }
             if (nextZman != null) {
                 Spacer(GlanceModifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.End) {
+                val havdalahZman = nextZman.key == ZmanimKeys.HAVDALAH || nextZman.key == ZmanimKeys.HAVDALAH_RT
+                Row(
+                    verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.End,
+                    modifier = if (havdalahZman) GlanceModifier.clickable(openHavdalah) else GlanceModifier
+                ) {
                     Text(
                         text  = if (prefs.language == CalendarLanguage.HEBREW) "◀ ${ZmanimKeys.hebrewName(nextZman.key)}" else "▶ ${nextZman.displayName}",
                         style = TextStyle(textAlign = TextAlign.End, 
@@ -371,7 +402,7 @@ fun HebrewDateWidgetContent(
                 )
                 if (size.width < 220.dp || size.height < 180.dp) {
                     // SMALL: glyphs only, every pick present.
-                    // Each glyph is a full 16dp inside a 28dp tap target (spacing outside the glyph's size).
+                    // Each glyph is a full 20dp inside a 28dp tap target (spacing outside the glyph's size).
                     Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.End) {
                         learningLabels.keys.forEach { pick ->
                             Box(
@@ -381,7 +412,7 @@ fun HebrewDateWidgetContent(
                                 androidx.glance.Image(
                                     provider = ImageProvider(pick.glyphRes()), contentDescription = if (hebrew) pick.labelHe else pick.labelEn,
                                     colorFilter = androidx.glance.ColorFilter.tint(goldColor),
-                                    modifier = GlanceModifier.size(width = 16.dp, height = 16.dp)
+                                    modifier = GlanceModifier.size(width = 20.dp, height = 20.dp)
                                 )
                             }
                         }
@@ -478,7 +509,7 @@ private fun PillRow(glyph: Int, label: String, top: androidx.compose.ui.unit.Dp,
         androidx.glance.Image(
             provider = ImageProvider(glyph), contentDescription = null,
             colorFilter = androidx.glance.ColorFilter.tint(tint),
-            modifier = GlanceModifier.size(width = 15.dp, height = 15.dp)
+            modifier = GlanceModifier.size(width = 19.dp, height = 19.dp)
         )
         Text(
             text = label,

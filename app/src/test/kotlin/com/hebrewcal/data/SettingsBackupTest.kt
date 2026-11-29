@@ -60,4 +60,22 @@ class SettingsBackupTest {
         val new = mapOf<String, Any>("personal_dates" to "y")
         assertEquals(new, SettingsBackup.restoredValues(existing, new))
     }
+
+    @Test
+    fun personalDatesSurviveSaveAndRestore() {
+        // Names with Hebrew and quotes, silenced and alerted reminders: all of it comes back from the file.
+        val dates = listOf(
+            PersonalDate("a1", "אבי \"הלל\" כהן", Occasion.BIRTHDAY, Sex.MALE, HebrewDay(5773, 9, 18), "2012-12-02", afterSunset = true, leadDays = 7),
+            PersonalDate("b2", "Mommy", Occasion.YAHRZEIT, hebrew = HebrewDay(5784, 8, 13), note = "light a candle")
+        )
+        val stored = mapOf<String, Any>(
+            "personal_dates" to PersonalDates.encode(dates),
+            "personal_silenced" to "a1@5787",
+            "personal_alerted" to "a1@5787,b2@5787"
+        )
+        val restored = SettingsBackup.restoredValues(emptyMap(), SettingsBackup.fromJson(SettingsBackup.toJson(stored)))
+        assertEquals(dates, PersonalDates.decode(restored["personal_dates"] as String))
+        assertEquals("a1@5787", restored["personal_silenced"])
+        assertEquals("a1@5787,b2@5787", restored["personal_alerted"])
+    }
 }
