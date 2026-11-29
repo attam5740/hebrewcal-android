@@ -175,6 +175,81 @@ object Tefillot {
         PrayerButton.SHEMA_AL_HAMITA -> shemaAlHamitaRefs(nusach)
     }
 
+    /**
+     * The texts said at the table and on the road, per nusach. Verified against Sefaria
+     * 2026-11-28 (every leaf ref fetched and its Hebrew checked; each siddur's index walked).
+     * Where a siddur on Sefaria lacks a text, another nusach's is used and [TableRefs.shownFrom]
+     * says which:
+     * - Siddur Ashkenaz has no Yom Tov Kiddush and no Sheva Brachot: Sefard's.
+     * - Siddur Edot HaMizrach has no Yom Tov Kiddush (its Shabbat Kiddush is no substitute):
+     *   Sefard's. Its Borei Nefashot sits inside "Blessings on Enjoyments" (paragraphs 12-13).
+     * - Chabad: "Weekday Siddur Chabad" has no Kiddush. Siddur Torah Or's Wikisource page
+     *   "סידור תורה אור/קידוש לליל שבת" has no section headings for [WikisourceText.section]
+     *   and is marked as needing proofreading, and there is no Shabbat-day or Yom Tov page, so
+     *   all four Kiddushim are Sefard's, as for Chabad's other Shabbat-day texts.
+     */
+    fun tableRefs(kind: TableText, nusach: Nusach): TableRefs = when (nusach) {
+        Nusach.ASHKENAZ -> when (kind) {
+            TableText.KIDDUSH_EVENING -> own("Siddur Ashkenaz, Shabbat, Shabbat Evening, Kiddush")
+            TableText.KIDDUSH_DAY -> own("Siddur Ashkenaz, Shabbat, Daytime Meal, Kiddusha Rabba")
+            TableText.BIRKAT_HAMAZON -> own("Siddur Ashkenaz, Berachot, Birkat HaMazon")
+            // Al Hamichyah, then Borei Nefashot.
+            TableText.AFTER_BLESSINGS -> own(all("Siddur Ashkenaz, Berachot, Birkat Hanehenin, Eating, Brachot Achronot"))
+            TableText.TEFILAT_HADERECH -> own("Siddur Ashkenaz, Berachot, Tefillat HaDerech")
+            TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY, TableText.SHEVA_BRACHOT -> sefard(kind)
+        }
+        Nusach.SEFARD -> sefard(kind).copy(shownFrom = null)
+        Nusach.EDOT_HAMIZRACH -> when (kind) {
+            TableText.KIDDUSH_EVENING -> own("Siddur Edot HaMizrach, Shabbat Evening, Kiddush")
+            TableText.KIDDUSH_DAY -> own("Siddur Edot HaMizrach, Daytime Meal, Kiddush")
+            TableText.BIRKAT_HAMAZON -> own("Siddur Edot HaMizrach, Post Meal Blessing")
+            TableText.AFTER_BLESSINGS -> own(
+                "Siddur Edot HaMizrach, Al Hamihya",
+                "Siddur Edot HaMizrach, Blessings on Enjoyments 12-13"            // Borei Nefashot
+            )
+            TableText.TEFILAT_HADERECH -> own("Siddur Edot HaMizrach, Assorted Blessings and Prayers, Traveler's Prayer")
+            TableText.SHEVA_BRACHOT -> own("Siddur Edot HaMizrach, Assorted Blessings and Prayers, Sheva Berachot")
+            TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY -> sefard(kind)
+        }
+        Nusach.CHABAD -> when (kind) {
+            TableText.BIRKAT_HAMAZON -> own("$CHABAD, Blessings, Birkat HaMazon")
+            TableText.AFTER_BLESSINGS -> own("$CHABAD, Blessings, Berakha Acharona")   // Al Hamichyah and Borei Nefashot
+            TableText.TEFILAT_HADERECH -> own("$CHABAD, Blessings, The Travelers' Prayer")
+            TableText.SHEVA_BRACHOT -> own("$CHABAD, Blessings, Sheva Berakhot")
+            TableText.KIDDUSH_EVENING, TableText.KIDDUSH_DAY,
+            TableText.KIDDUSH_YOM_TOV_EVENING, TableText.KIDDUSH_YOM_TOV_DAY -> sefard(kind)
+        }
+    }
+
+    private fun own(vararg refs: String) = TableRefs(refs.toList(), null)
+
+    /** Siddur Sefard has every table text; as a fallback it is marked [Nusach.SEFARD]. */
+    private fun sefard(kind: TableText) = TableRefs(when (kind) {
+        TableText.KIDDUSH_EVENING -> listOf("Siddur Sefard, Shabbat Evening Meal, Shabbat Eve Kiddush")
+        TableText.KIDDUSH_DAY -> listOf("Siddur Sefard, Shabbat Day Meal, Shabbat Day Kiddush")
+        TableText.KIDDUSH_YOM_TOV_EVENING -> listOf("Siddur Sefard, Holidays, Yom Tov Eve Kiddush")
+        TableText.KIDDUSH_YOM_TOV_DAY -> listOf("Siddur Sefard, Holidays, Yom Tov Daytime Kiddush")
+        TableText.BIRKAT_HAMAZON -> listOf("Siddur Sefard, Birchat HaMazon, Birchat HaMazon")
+        TableText.AFTER_BLESSINGS -> listOf("Siddur Sefard, Blessings, Me'ein Shalosh", "Siddur Sefard, Blessings, Borei Nefashot")
+        TableText.TEFILAT_HADERECH -> listOf("Siddur Sefard, Blessings, Traveler's Prayer")
+        TableText.SHEVA_BRACHOT -> listOf("Siddur Sefard, Various Blessings, Sheva Berachot")
+    }, Nusach.SEFARD)
+
+    /** Every table-text spec a user of [nusach] can open, for the offline prefetch. */
+    fun tableSpecs(nusach: Nusach): List<String> =
+        TableText.values().flatMap { tableRefs(it, nusach).refs }.distinct()
+
     /** Several refs joined for one reader screen; [ReaderViewModel] splits on this. */
     const val REF_SEPARATOR = "||"
 }
+
+/** A text said at the table (or on the road), opened from the siddur card. */
+enum class TableText(val labelEn: String, val labelHe: String) {
+    KIDDUSH_EVENING("Kiddush (evening)", "קידוש לליל שבת"), KIDDUSH_DAY("Kiddush (day)", "קידושא רבה"),
+    KIDDUSH_YOM_TOV_EVENING("Yom Tov Kiddush (evening)", "קידוש לליל יום טוב"), KIDDUSH_YOM_TOV_DAY("Yom Tov Kiddush (day)", "קידוש ליום טוב"),
+    BIRKAT_HAMAZON("Birkat Hamazon", "ברכת המזון"), AFTER_BLESSINGS("After-blessings", "ברכות אחרונות"),
+    TEFILAT_HADERECH("Tefilat HaDerech", "תפילת הדרך"), SHEVA_BRACHOT("Sheva Brachot", "שבע ברכות")
+}
+
+/** The refs for a [TableText]; [shownFrom] is non-null when they are another nusach's (a fallback). */
+data class TableRefs(val refs: List<String>, val shownFrom: Nusach?)
