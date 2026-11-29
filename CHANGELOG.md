@@ -11,7 +11,7 @@ which is what F-Droid shows.
   fast days, Purim and every Yom Tov day, in the Diaspora and in Israel) the day sheet shows a
   "Today's reading" row above the Parsha row. The Parsha pick opens that reading, with its aliyot
   folded and the first one open. Yom Tov and fast-day haftarot come from the same table, and
-  Edot HaMizrach has its own where it differs. Tanya is unchanged.
+  Edot HaMizrach has its own where it differs.
 - **The five Megillot**: Esther on Purim, Eicha on Tisha B'Av, and Shir HaShirim, Ruth and Kohelet
   on their festival days get a "Megillah" row and a "Megillat ... ›" link. They open whole, and
   the commentary long-press works in them.
