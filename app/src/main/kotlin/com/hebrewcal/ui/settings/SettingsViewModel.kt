@@ -47,6 +47,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setNusach(nusach: Nusach) = viewModelScope.launch {
         prefsRepo.updateNusach(nusach)
         notifyServiceRefresh()
+        reschedulePrefetch()
     }
 
     fun setPrayerButtonsOn(on: Boolean) = viewModelScope.launch {
