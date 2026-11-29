@@ -119,7 +119,8 @@ class TextReaderActivity : ComponentActivity() {
         val aliyot = intent.getStringArrayListExtra(EXTRA_ALIYOT)?.toList() ?: emptyList()
         val advancedDate = intent.getStringExtra(EXTRA_ADVANCED_DATE) ?: ""
         vm.start(mode, ref, title, diaspora, elulRef, presetAliyot = aliyot, advancedDate = advancedDate,
-            segment = intent.getStringExtra(EXTRA_SEGMENT), hebrew = textMode0 == MODE_HE)
+            segment = intent.getStringExtra(EXTRA_SEGMENT), hebrew = textMode0 == MODE_HE,
+            note = intent.getStringExtra(EXTRA_NOTE).orEmpty())
 
         setContent {
             val state by vm.state.collectAsState()
@@ -215,6 +216,11 @@ class TextReaderActivity : ComponentActivity() {
                         onAliyot = { byAliyotChoice = !byAliyot },
                         onClose = { finish() }
                     )
+                    // A prayer shown from another nusach says so, quietly, under the title.
+                    if (state.note.isNotBlank()) Text(
+                        state.note, color = INSTRUCTION, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
                     // One segment per pick; prayers are not learning, so they have none.
                     if (state.mode != "tefillah" && segments.picks.isNotEmpty()) Box(Modifier.fillMaxWidth().background(Color(0x73181818))) {
                         LearningToggle(
@@ -309,6 +315,8 @@ class TextReaderActivity : ComponentActivity() {
         const val EXTRA_ADVANCED_DATE = "advanced_date"
         /** With mode "learning": the [LearningPick] name of the segment to open on; else the first pick. */
         const val EXTRA_SEGMENT = "segment"
+        /** A grey line under the title, e.g. "Shown from Nusach Sefard"; none when blank. */
+        const val EXTRA_NOTE = "note"
 
         /** The Havdalah text, as the notification's Havdalah button opens it (from the widget and the day sheet). */
         fun havdalahIntent(

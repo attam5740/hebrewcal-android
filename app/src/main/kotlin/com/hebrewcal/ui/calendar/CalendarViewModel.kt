@@ -150,7 +150,11 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
         /** Personal dates that fall on this day. */
         val personal: List<AgendaItem> = emptyList(),
         /** This day's own readings (a festival, Rosh Chodesh, a fast, Chanukah, Purim), if any. */
-        val special: DayReadings? = null
+        val special: DayReadings? = null,
+        /** This day's sunrise (from it the day Kiddush is listed); null without a location. */
+        val sunrise: Date? = null,
+        /** The day is Yom Kippur or its eve: no Kiddush is listed. */
+        val yomKippur: Boolean = false
     )
 
     private val _detail = MutableStateFlow<DayDetail?>(null)
@@ -239,6 +243,13 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
         )
 
         val jd = JewishDate(d)
+        val sunrise = if (!hasLoc) null else com.kosherjava.zmanim.ComplexZmanimCalendar(
+            com.kosherjava.zmanim.util.GeoLocation("User Location", lat, lng, 0.0, tz)
+        ).apply { calendar.time = d }.sunrise
+        val yomKippur = com.kosherjava.zmanim.hebrewcalendar.JewishCalendar(d).yomTovIndex.let {
+            it == com.kosherjava.zmanim.hebrewcalendar.JewishCalendar.YOM_KIPPUR ||
+                it == com.kosherjava.zmanim.hebrewcalendar.JewishCalendar.EREV_YOM_KIPPUR
+        }
         // Today's moon as it is now; any other day's at midday.
         val moonAt = if (date == LocalDate.now()) Date()
             else Date.from(date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant())
@@ -276,7 +287,9 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
             latitude = lat,
             longitude = lng,
             personal = PersonalAgenda.onDay(p.personalDates, date),
-            special = SpecialReadings.forDate(date, p.location == CalendarLocation.ISRAEL, p.nusach)
+            special = SpecialReadings.forDate(date, p.location == CalendarLocation.ISRAEL, p.nusach),
+            sunrise = sunrise,
+            yomKippur = yomKippur
         )
     }
 }

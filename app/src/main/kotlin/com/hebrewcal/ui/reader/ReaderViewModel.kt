@@ -99,7 +99,9 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         /** Shabbat Rosh Chodesh or Chanukah: the day's maftir (its aliyot name the sections of [maftirText]). */
         val maftir: SpecialReading? = null,
         /** The maftir's text, shown after the parsha; null when there is none or it could not be fetched. */
-        val maftirText: SefariaText? = null
+        val maftirText: SefariaText? = null,
+        /** A grey line under the title (a prayer shown from another nusach); blank for none. */
+        val note: String = ""
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -285,7 +287,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun start(mode: String, ref: String, title: String, diaspora: Boolean, elulRef: String = "",
               presetAliyot: List<String> = emptyList(), advancedDate: String = "",
-              segment: String? = null, hebrew: Boolean = false) {
+              segment: String? = null, hebrew: Boolean = false, note: String = "") {
         if (started) return
         started = true
         diasporaPref = diaspora
@@ -307,7 +309,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         // So the first switch to another segment keeps this content for its segment. Without a
         // pinned day this waits for the preferences (see init): before them nightfall is unknown.
         if (pinnedDate != null || latestPrefs != null) saved.dayIfUnknown(pinnedDate ?: advancedToday())
-        load(mode, ref, title, diaspora, elulRef, presetAliyot)
+        load(mode, ref, title, diaspora, elulRef, presetAliyot, note = note)
     }
 
     /**
@@ -412,7 +414,8 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun load(mode: String, ref: String, title: String, diaspora: Boolean, elulRef: String = "",
              presetAliyot: List<String> = emptyList(), trimLast: Boolean = false, fallbackRef: String = "",
-             openAliyah: Int? = null, special: SegmentPortion.Text? = null, specialReturn: SegmentPortion.Text? = null) {
+             openAliyah: Int? = null, special: SegmentPortion.Text? = null, specialReturn: SegmentPortion.Text? = null,
+             note: String = "") {
         if (mode == "daf") {
             // The ref is "first-last" DafSequence indices (see loadDaf).
             val first = ref.substringBefore('-').toIntOrNull()
@@ -431,7 +434,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         extendJob?.cancel()
         generation++
         window = null
-        freshLoad(); show(UiState(loading = true, title = title, mode = mode))
+        freshLoad(); show(UiState(loading = true, title = title, mode = mode, note = note))
         // A newer load supersedes one still in flight, so a slow earlier fetch cannot land last.
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -495,10 +498,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                         openAliyah = shownOpenAliyah, ref = resolvedRef,
                         weeklyAlternative = shownSpecial?.weeklyAlternative, megillah = shownSpecial?.megillah,
                         foldAliyot = shownSpecial?.foldAliyot == true, specialReturn = shownReturn,
-                        maftir = maftir, maftirText = maftirText))
+                        maftir = maftir, maftirText = maftirText, note = note))
                 },
                 onFailure = {
-                    show(UiState(false, OFFLINE, resolvedTitle, null, mode, bookNameEn, aliyot))
+                    show(UiState(false, OFFLINE, resolvedTitle, null, mode, bookNameEn, aliyot, note = note))
                 }
             )
         }

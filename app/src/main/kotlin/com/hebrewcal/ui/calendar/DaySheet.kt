@@ -56,6 +56,8 @@ import com.hebrewcal.data.ReaderButtons
 import com.hebrewcal.data.ShabbatTimes
 import com.hebrewcal.data.UserPreferences
 import com.hebrewcal.data.SpecialReadings
+import com.hebrewcal.data.TableTexts
+import com.hebrewcal.data.Tefillot
 import com.hebrewcal.ui.reader.TextReaderActivity
 
 /**
@@ -266,6 +268,22 @@ fun DaySheet(
                     }
                 }
                 if (specialAt == rows.size) SpecialRows()
+                HorizontalDivider(
+                    Modifier.padding(vertical = 10.dp),
+                    thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f)
+                )
+                // The table texts; a Kiddush leads while one is due (now, so only ever on today).
+                Text(if (hebrew) "סידור" else "Siddur", color = ACTIVE_GOLD, fontSize = 14.sp)
+                TableTexts.rowsFor(d.shabbatTimes?.takeIf { isToday }, Date(), d.sunrise, d.yomKippur).forEach { kind ->
+                    val label = if (hebrew) kind.labelHe else kind.labelEn
+                    LinkRow(label, "") {
+                        val refs = Tefillot.tableRefs(kind, prefs.nusach)
+                        onOpen(
+                            reader("tefillah", refs.refs.joinToString(Tefillot.REF_SEPARATOR), label, false)
+                                .putExtra(TextReaderActivity.EXTRA_NOTE, TableTexts.noteFor(refs.shownFrom, hebrew))
+                        )
+                    }
+                }
                 HorizontalDivider(
                     Modifier.padding(vertical = 10.dp),
                     thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f)
