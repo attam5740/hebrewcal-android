@@ -64,11 +64,4 @@ class CommentariesTest {
     @Test fun tanyaHasNoCommentaries() {
         assertNull(Commentaries.verseRef("Tanya, Part I; Likkutei Amarim", 12, 3))
     }
-
-    @Test fun smallListsOpenEveryCommentatorLongOnesTheFirstTwo() {
-        val few = Commentaries.parseLinks(links)
-        assertEquals(few.map { it.titleEn }.toSet(), Commentaries.initiallyOpen(few))
-        val many = (1..10).map { Commentaries.Commentator("C$it", "C$it", listOf("C$it on X")) }
-        assertEquals(setOf("C1", "C2"), Commentaries.initiallyOpen(many))
-    }
 }

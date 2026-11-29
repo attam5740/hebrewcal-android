@@ -140,4 +140,27 @@ class TableTextsTest {
         assertEquals("Shown from Nusach Chabad", TableTexts.noteFor(Nusach.CHABAD, false))
         assertEquals("מוצג מנוסח חב״ד", TableTexts.noteFor(Nusach.CHABAD, true))
     }
+
+    @Test fun everyKiddushVariantMapsToTheOneKiddushSection() {
+        listOf(KIDDUSH_EVENING, KIDDUSH_DAY, KIDDUSH_YOM_TOV_EVENING, KIDDUSH_YOM_TOV_DAY, KIDDUSH_ROSH_HASHANAH_EVENING)
+            .forEach { assertEquals(SiddurSection.KIDDUSH, it.section()) }
+        assertEquals(SiddurSection.BIRKAT_HAMAZON, BIRKAT_HAMAZON.section())
+        assertEquals(SiddurSection.SHEVA_BRACHOT, SHEVA_BRACHOT.section())
+    }
+
+    @Test fun disablingASectionDropsItsRow() {
+        val noTefilat = SiddurSection.values().toSet() - SiddurSection.TEFILAT_HADERECH
+        assertEquals(
+            listOf(BIRKAT_HAMAZON, AFTER_BLESSINGS, SHEVA_BRACHOT),
+            TableTexts.rowsFor(weekday, noon, sunrise, enabled = noTefilat)
+        )
+    }
+
+    @Test fun disablingKiddushHidesTheDueKiddush() =
+        assertEquals(always, TableTexts.rowsFor(
+            erevShabbat, afterCandles, sunrise, enabled = SiddurSection.values().toSet() - SiddurSection.KIDDUSH
+        ))
+
+    @Test fun disablingEverySectionGivesAnEmptyList() =
+        assertEquals(emptyList<TableText>(), TableTexts.rowsFor(erevShabbat, afterCandles, sunrise, enabled = emptySet()))
 }

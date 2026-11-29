@@ -141,4 +141,20 @@ class TanyaSpanTest {
         val t = text(4 to 35..35)
         assertEquals(t, ChitasSections.lessonAfterTrim(t, true))
     }
+
+    @Test fun aTitledNodeNamesItselfButANumberedChapterDoesNot() {
+        // The first days of the cycle (19-23 Kislev) are the title page, an approbation and the foreword.
+        assertEquals("Title Page", TanyaSpan.nodeTitle("Tanya, Part I; Likkutei Amarim, Title Page 1"))
+        assertEquals("Approbation", TanyaSpan.nodeTitle("Tanya, Part I; Likkutei Amarim, Approbation 3:1"))
+        assertEquals("Compiler's Foreword", TanyaSpan.nodeTitle("Tanya, Part I; Likkutei Amarim, Compiler's Foreword 1-9"))
+        assertNull(TanyaSpan.nodeTitle("Tanya, Part I; Likkutei Amarim 4:9"))
+        assertNull(TanyaSpan.nodeTitle("Tanya, Part II; Shaar HaYichud VehaEmunah 12"))
+        assertNull(TanyaSpan.nodeTitle("Psalms.1"))
+    }
+
+    @Test fun theHebrewNodeNameIsTheTailOfTheHebrewRef() {
+        assertEquals("שער א׳", TanyaSpan.nodeTitleHe("תניא, חלק ראשון; ליקוטי אמרים, שער א׳"))
+        assertEquals("הקדמת המלקט", TanyaSpan.nodeTitleHe("תניא, חלק ראשון; ליקוטי אמרים, הקדמת המלקט"))
+        assertEquals("", TanyaSpan.nodeTitleHe("תניא, חלק ראשון; ליקוטי אמרים ד׳"))
+    }
 }

@@ -40,10 +40,6 @@ object Commentaries {
         }
     }
 
-    /** Which commentators open by themselves: all of a short list, else the first two. */
-    fun initiallyOpen(list: List<Commentator>): Set<String> =
-        (if (list.size <= 4) list else list.take(2)).map { it.titleEn }.toSet()
-
     private val BR = Regex("<br ?/?>")
     private val TAGS = Regex("<[^>]*>")
     private val SPACES = Regex("\\s+")

@@ -30,12 +30,17 @@ object ShabbatCardText {
             line("${if (shema) "📖" else "🙏"} $name: $time")
         }
         line("✨ ${if (he) "הבדלה" else "Havdalah"}: *${card.havdalah}*")
-        card.rabbeinuTam?.let { line("${if (he) "רבנו תם" else "Rabbeinu Tam"}: $it") }
 
         if (card.shul.isNotEmpty()) {
             line()
             line(if (he) "*בבית הכנסת*" else "*At shul*")
             for ((label, time) in card.shul) line("$label: $time")
+        }
+
+        if (card.lessons.isNotEmpty()) {
+            line()
+            line(if (he) "*שיעורים*" else "*Lessons*")
+            for ((topic, time) in card.lessons) line("$topic: $time")
         }
 
         if (card.notes.isNotEmpty()) {
@@ -44,7 +49,8 @@ object ShabbatCardText {
         }
 
         line()
-        line("_${listOfNotNull(card.footer, card.credit).joinToString(" · ")}_")
+        // Plain, not _italic_: the shared text carries no underscores at all.
+        line(listOfNotNull(card.footer, card.credit).joinToString(" · "))
         line(card.closing)
         return out.toString().trimEnd() + "\n"
     }

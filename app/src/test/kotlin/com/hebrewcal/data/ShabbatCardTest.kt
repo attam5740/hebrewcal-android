@@ -22,8 +22,8 @@ class ShabbatCardTest {
         zmanimManualLat = 40.7128,
         zmanimManualLng = -74.0060
     )
-    private val en = CardOptions(hebrew = false, print = false)
-    private val he = CardOptions(hebrew = true, print = false)
+    private val en = CardOptions(hebrew = false, print = false, morningZmanim = true)
+    private val he = CardOptions(hebrew = true, print = false, morningZmanim = true)
 
     private fun card(from: LocalDate, prefs: UserPreferences = prefsNy, options: CardOptions = en) =
         ShabbatCard.build(from, prefs, options, ny)!!
@@ -180,6 +180,18 @@ class ShabbatCardTest {
     }
 
     @Test
+    fun sharedTextHasNoUnderscores() {
+        val prefs = prefsNy.copy(shulTimes = listOf(
+            ShulLine("1", "Mincha_Kabbalat_Shabbat", ShulDay.EVE, anchor = Anchor.SUNSET, minutes = -10),
+            ShulLine("2", "_Shacharit_", ShulDay.DAY, time = "09:00")
+        ))
+        val c = card(d(2026, 12, 8), prefs.copy(zmanimManualCity = "Kfar_Chabad"))
+        assertEquals(listOf("Mincha Kabbalat Shabbat", "Shacharit"), c.shul.map { it.first })
+        assertEquals("Kfar Chabad", c.city)
+        assertTrue(!ShabbatCardText.format(c).contains('_'))
+    }
+
+    @Test
     fun shulRuleThatCannotResolveShowsADash() {
         val prefs = prefsNy.copy(shulTimes = listOf(
             ShulLine("1", "Mincha", ShulDay.EVE, anchor = Anchor.SUNSET, minutes = -10),
@@ -204,22 +216,38 @@ class ShabbatCardTest {
     }
 
     @Test
-    fun footerCreditAndRabbeinuTam() {
+    fun footerAndCredit() {
         val c = card(d(2026, 12, 8))
         assertEquals("Candles 18 min before sunset · Havdalah at 8.5°", c.footer)
         assertEquals("via Hebrew Calendar", c.credit)
-        assertNull(c.rabbeinuTam)
         assertNull(card(d(2026, 12, 8), options = en.copy(credit = false)).credit)
         val rt = prefsNy.copy(selectedZmanim = prefsNy.selectedZmanim + ZmanimKeys.HAVDALAH_RT,
             havdalahOpinion = HavdalahOpinion.MINUTES_42, candleLightingOffsetMinutes = 40)
-        val withRt = card(d(2026, 12, 8), rt)
-        assertNotNull(withRt.rabbeinuTam)
-        assertEquals("Candles 40 min before sunset · Havdalah at 42 min", withRt.footer)
-        assertNull(card(d(2026, 12, 8), rt, en.copy(rabbeinuTam = false)).rabbeinuTam)
+        assertEquals("Candles 40 min before sunset · Havdalah at 42 min", card(d(2026, 12, 8), rt).footer)
     }
 
     @Test
     fun specialShabbatJoinsTheTitle() {
         assertEquals("Shabbat Parashat Vayakhel · Shabbat Shekalim", card(d(2027, 3, 2)).title)
+    }
+
+    @Test
+    fun lessonsAreListedApartFromPrayers() {
+        val prefs = prefsNy.copy(shulTimes = listOf(
+            ShulLine("1", "Shacharit", ShulDay.DAY, time = "09:00"),
+            ShulLine("2", "Parsha_shiur", ShulDay.DAY, time = "17:30", lesson = true)
+        ))
+        val c = card(d(2026, 12, 8), prefs)
+        assertEquals(listOf("Shacharit"), c.shul.map { it.first })
+        assertEquals(listOf("Parsha shiur"), c.lessons.map { it.first })
+        assertTrue(ShabbatCardText.format(c).contains("*Lessons*\nParsha shiur: "))
+        assertTrue(card(d(2026, 12, 8), prefs, en.copy(shulTimes = false)).lessons.isEmpty())
+    }
+
+    @Test
+    fun anOldStoredLineIsNotALesson() {
+        val lines = ShulTimes.decode("""[{"id":"1","label":"Shacharit","day":"DAY","time":"09:00"}]""")
+        assertFalse(lines.single().lesson)
+        assertTrue(ShulTimes.decode(ShulTimes.encode(listOf(ShulLine("2", "Daf", ShulDay.EVE, time = "20:00", lesson = true)))).single().lesson)
     }
 }

@@ -48,6 +48,8 @@ data class UserPreferences(
     val prayerButtonsOn: Boolean = true,
     /** Keys of the [PrayerButton]s to offer in the notification (all by default). */
     val prayerButtons: Set<String> = PrayerButton.ALL_KEYS,
+    /** The [SiddurSection]s the day sheet's Siddur list shows (all by default). */
+    val siddurSections: Set<String> = SiddurSection.ALL_KEYS,
     /** The yahrzeits, birthdays and anniversaries the user keeps. */
     val personalDates: List<PersonalDate> = emptyList(),
     /** `"<id>@<hebrewYear>"` occurrences whose reminders the user silenced. */
@@ -212,6 +214,8 @@ object PreferenceKeys {
     // The buttons turned off, so buttons added later start on.
     val PRAYER_BUTTONS_OFF = stringSetPreferencesKey("prayer_buttons_off")
     val PRAYER_BUTTONS_ON = booleanPreferencesKey("prayer_buttons_on")
+    // The Siddur prayers turned off, so prayers added later start on.
+    val SIDDUR_SECTIONS_OFF = stringSetPreferencesKey("siddur_sections_off")
     val PERSONAL_DATES = stringPreferencesKey("personal_dates")
     val PERSONAL_SILENCED = stringPreferencesKey("personal_silenced")
     val PERSONAL_ALERTED = stringPreferencesKey("personal_alerted")
@@ -264,6 +268,7 @@ class UserPreferencesRepository(private val context: Context) {
             nusach = enumOr(prefs[PreferenceKeys.NUSACH], Nusach.ASHKENAZ),
             prayerButtonsOn = prefs[PreferenceKeys.PRAYER_BUTTONS_ON] ?: true,
             prayerButtons = PrayerButton.ALL_KEYS - (prefs[PreferenceKeys.PRAYER_BUTTONS_OFF] ?: emptySet()),
+            siddurSections = SiddurSection.ALL_KEYS - (prefs[PreferenceKeys.SIDDUR_SECTIONS_OFF] ?: emptySet()),
             personalDates = PersonalDates.decode(prefs[PreferenceKeys.PERSONAL_DATES]),
             silenced = decodeOccurrenceKeys(prefs[PreferenceKeys.PERSONAL_SILENCED]),
             alerted = decodeOccurrenceKeys(prefs[PreferenceKeys.PERSONAL_ALERTED]),
@@ -443,6 +448,13 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit {
             val off = it[PreferenceKeys.PRAYER_BUTTONS_OFF] ?: emptySet()
             it[PreferenceKeys.PRAYER_BUTTONS_OFF] = if (on) off - key else off + key
+        }
+    }
+
+    suspend fun updateSiddurSection(key: String, on: Boolean) {
+        context.dataStore.edit {
+            val off = it[PreferenceKeys.SIDDUR_SECTIONS_OFF] ?: emptySet()
+            it[PreferenceKeys.SIDDUR_SECTIONS_OFF] = if (on) off - key else off + key
         }
     }
 

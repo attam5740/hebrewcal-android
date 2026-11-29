@@ -84,6 +84,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.semantics.contentDescription
 import com.hebrewcal.R
 import com.hebrewcal.data.DafSequence
+import com.hebrewcal.data.NavBooks
+import com.hebrewcal.data.TanyaSpan
 import com.hebrewcal.data.SegmentPortions
 import com.hebrewcal.data.LearningPick
 import com.hebrewcal.data.AliyotPartitioner
@@ -1124,6 +1126,9 @@ private fun chapterSections(
 } else text.chapters.map { ch ->
     val header = when {
         mode == "daf" -> DafSequence.header(ch.number, hebrew)
+        // A Tanya title page, approbation or foreword: its own name, not "Chapter 1".
+        mode == "tanya" && bookNameEn != null && NavBooks.TANYA.none { it.ref == bookNameEn } ->
+            if (hebrew) TanyaSpan.nodeTitleHe(text.heRef).ifBlank { bookNameEn } else bookNameEn
         hebrew -> "פרק ${gematria.formatHebrewNumber(ch.number)}"
         mode == "parsha" || mode == "haftarah" -> "${(bookNameEn ?: "Chapter").replace('_', ' ')} ${ch.number}"
         mode == "tanya" -> "Chapter ${ch.number}"

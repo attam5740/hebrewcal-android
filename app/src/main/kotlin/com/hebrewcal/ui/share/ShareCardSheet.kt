@@ -96,8 +96,6 @@ fun ShareCardSheet(
     fun t(he: String, en: String) = if (appHebrew) he else en
     val israel = prefs.location == CalendarLocation.ISRAEL
     val hasCity = !(prefs.zmanimManualLat == 0.0 && prefs.zmanimManualLng == 0.0)
-    val rtAvailable = ZmanimKeys.HAVDALAH_RT in prefs.selectedZmanim ||
-        ZmanimKeys.TZET_RABBEINU_TAM in prefs.selectedZmanim
     val runStart = remember(from, israel) { ShabbatCard.run(from, israel).first() }
 
     var options by rememberSaveable(stateSaver = OPTIONS_SAVER) { mutableStateOf(ShareOptions(hebrew = appHebrew)) }
@@ -109,7 +107,7 @@ fun ShareCardSheet(
         if (!hasCity) return@produceState
         val o = options
         value = withContext(Dispatchers.Default) {
-            ShabbatCard.build(from, prefs, o.toCardOptions(rtAvailable))?.let { card ->
+            ShabbatCard.build(from, prefs, o.toCardOptions())?.let { card ->
                 Rendered(o, card, ShabbatCardRenderer.render(card, o.print, rtl = o.hebrew))
             }
         }
@@ -168,9 +166,6 @@ fun ShareCardSheet(
                 Row {
                     Toggle(t("זמני הבוקר", "Morning zmanim"), options.morningZmanim, true, Modifier.weight(1f)) {
                         options = options.copy(morningZmanim = it)
-                    }
-                    Toggle(t("רבנו תם", "Rabbeinu Tam"), options.rabbeinuTam && rtAvailable, rtAvailable, Modifier.weight(1f)) {
-                        options = options.copy(rabbeinuTam = it)
                     }
                 }
                 Row {

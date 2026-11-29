@@ -31,6 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import com.hebrewcal.R
+import com.hebrewcal.data.SiddurSection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -60,6 +65,7 @@ import com.hebrewcal.data.SpecialReadings
 import com.hebrewcal.data.TableTexts
 import com.hebrewcal.data.Tefillot
 import com.hebrewcal.ui.reader.TextReaderActivity
+import com.hebrewcal.ui.reader.glyphRes
 import com.hebrewcal.ui.share.ShareCardSheet
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -279,7 +285,7 @@ fun DaySheet(
                     }
                     when (pick) {
                         LearningPick.TEHILIM ->
-                            LinkRow(rowLabel, ReaderButtons.tehillimLabel(d.tehillim, hebrew)) { openLearning(pick) }
+                            LinkRow(rowLabel, ReaderButtons.tehillimLabel(d.tehillim, hebrew), pick.glyphRes()) { openLearning(pick) }
                         LearningPick.PORTION, LearningPick.HAFTARAH -> when {
                             d.parshaLoading || dayParsha == null -> if (!parshaStatusShown) {
                                 parshaStatusShown = true
@@ -290,12 +296,12 @@ fun DaySheet(
                                 )
                             }
                             pick == LearningPick.PORTION ->
-                                LinkRow(rowLabel, if (hebrew) dayParsha.nameHe else dayParsha.nameEn) { openLearning(pick) }
+                                LinkRow(rowLabel, if (hebrew) dayParsha.nameHe else dayParsha.nameEn, pick.glyphRes()) { openLearning(pick) }
                             else -> SegmentPortions.haftarahLabel(special, dayParsha, hebrew)?.let { h ->
-                                LinkRow(rowLabel, h) { openLearning(pick) }
+                                LinkRow(rowLabel, h, pick.glyphRes()) { openLearning(pick) }
                             }
                         }
-                        LearningPick.TANYA, LearningPick.DAF -> LinkRow(rowLabel, "") { openLearning(pick) }
+                        LearningPick.TANYA, LearningPick.DAF -> LinkRow(rowLabel, "", pick.glyphRes()) { openLearning(pick) }
                     }
                 }
                 if (specialAt == rows.size) SpecialRows()
@@ -303,25 +309,39 @@ fun DaySheet(
                     Modifier.padding(vertical = 10.dp),
                     thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f)
                 )
-                // The table texts; a Kiddush leads while one is due (now, so only ever on today).
-                Text(if (hebrew) "סידור" else "Siddur", color = ACTIVE_GOLD, fontSize = 14.sp)
-                TableTexts.rowsFor(
+                // The Siddur list: a Kiddush leads while one is due (today only). An expandable link,
+                // collapsed by default; the prayers it lists are the user's picks (Settings → Siddur).
+                val siddurEnabled = SiddurSection.values().filter { it.key in prefs.siddurSections }.toSet()
+                val siddurRows = TableTexts.rowsFor(
                     d.shabbatTimes?.takeIf { isToday }, Date(), d.sunrise, d.yomKippur,
-                    d.tonightYomTov, d.todayYomTov, d.tonightRoshHashanah
-                ).forEach { kind ->
-                    val label = if (hebrew) kind.labelHe else kind.labelEn
-                    LinkRow(label, "") {
-                        val refs = Tefillot.tableRefs(kind, prefs.nusach)
-                        onOpen(
-                            reader("tefillah", refs.refs.joinToString(Tefillot.REF_SEPARATOR), label, false)
-                                .putExtra(TextReaderActivity.EXTRA_NOTE, TableTexts.noteFor(refs.shownFrom, hebrew))
-                        )
-                    }
-                }
-                HorizontalDivider(
-                    Modifier.padding(vertical = 10.dp),
-                    thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f)
+                    d.tonightYomTov, d.todayYomTov, d.tonightRoshHashanah, siddurEnabled
                 )
+                if (siddurRows.isNotEmpty()) {
+                    var siddurOpen by rememberSaveable { mutableStateOf(false) }
+                    Row(
+                        Modifier.fillMaxWidth().clickable { siddurOpen = !siddurOpen }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(painterResource(R.drawable.ic_glyph_siddur), null, tint = ACTIVE_GOLD, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (hebrew) "סידור" else "Siddur", color = ACTIVE_GOLD, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(if (siddurOpen) "▾" else if (hebrew) "◂" else "▸", color = ACTIVE_GOLD, fontSize = 14.sp)
+                    }
+                    if (siddurOpen) siddurRows.forEach { kind ->
+                        val label = if (hebrew) kind.labelHe else kind.labelEn
+                        LinkRow(label, "") {
+                            val refs = Tefillot.tableRefs(kind, prefs.nusach)
+                            onOpen(
+                                reader("tefillah", refs.refs.joinToString(Tefillot.REF_SEPARATOR), label, false)
+                                    .putExtra(TextReaderActivity.EXTRA_NOTE, TableTexts.noteFor(refs.shownFrom, hebrew))
+                            )
+                        }
+                    }
+                    HorizontalDivider(
+                        Modifier.padding(vertical = 10.dp),
+                        thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f)
+                    )
+                }
                 if (d.personal.isNotEmpty()) {
                     Text(if (hebrew) "תאריכים אישיים" else "Personal dates", color = ACTIVE_GOLD, fontSize = 14.sp)
                     d.personal.forEach {
@@ -376,11 +396,17 @@ private fun ShareIcon(hebrew: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LinkRow(label: String, value: String, onClick: () -> Unit) {
+private fun LinkRow(label: String, value: String, glyph: Int? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // A learning pick's glyph leads the row (the sheet's layout direction puts it at the line's start),
+        // as on the widget and in the notification.
+        if (glyph != null) {
+            Icon(painterResource(glyph), null, tint = ACTIVE_GOLD, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+        }
         Text(label, color = ACTIVE_GOLD, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Text(value, color = Color.White, fontSize = 14.sp)
         Text("  ›", color = ACTIVE_GOLD, fontSize = 16.sp)

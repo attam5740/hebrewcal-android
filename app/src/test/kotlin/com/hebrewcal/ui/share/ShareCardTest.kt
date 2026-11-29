@@ -26,7 +26,7 @@ class ShareCardTest {
     fun `options survive a save and restore`() {
         val o = ShareOptions(
             hebrew = true, sendAs = ShareOptions.SendAs.TEXT, print = true, morningZmanim = false,
-            rabbeinuTam = false, shulTimes = true, credit = false
+            shulTimes = false, credit = false
         )
         assertEquals(o, ShareOptions.fromSaveList(o.toSaveList()))
         assertEquals(ShareOptions(hebrew = false), ShareOptions.fromSaveList(ShareOptions(hebrew = false).toSaveList()))
@@ -38,24 +38,20 @@ class ShareCardTest {
         assertEquals(ShareOptions.SendAs.BOTH, o.sendAs)
         assertFalse(o.print)
         assertTrue(o.includesImage && o.includesText)
-        assertEquals(CardOptions(hebrew = false, print = false), o.toCardOptions(rabbeinuTamAvailable = true))
+        assertEquals(CardOptions(hebrew = false, print = false), o.toCardOptions())
+        assertFalse(o.morningZmanim)
     }
 
     @Test
     fun `options map onto card options`() {
         val o = ShareOptions(
-            hebrew = true, print = true, morningZmanim = false, rabbeinuTam = true,
+            hebrew = true, print = true, morningZmanim = true,
             shulTimes = false, credit = false
         )
         assertEquals(
-            CardOptions(hebrew = true, print = true, morningZmanim = false, rabbeinuTam = true, shulTimes = false, credit = false),
-            o.toCardOptions(rabbeinuTamAvailable = true)
+            CardOptions(hebrew = true, print = true, morningZmanim = true, shulTimes = false, credit = false),
+            o.toCardOptions()
         )
-    }
-
-    @Test
-    fun `rabbeinu tam is off when it is not among the chosen zmanim`() {
-        assertFalse(ShareOptions(hebrew = false).toCardOptions(rabbeinuTamAvailable = false).rabbeinuTam)
     }
 
     @Test

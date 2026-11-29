@@ -108,6 +108,7 @@ fun ShulTimesScreen(
                                     Spacer(Modifier.height(4.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         SmallChip(dayName(line.day, hebrew))
+                                        if (line.lesson) SmallChip(t("שיעור", "Lesson"))
                                         SmallChip(ShulTimePreview.chip(line, hebrew))
                                     }
                                 }
@@ -153,6 +154,7 @@ fun ShulLineEditor(viewModel: SettingsViewModel, lineId: String?, onDone: () -> 
     }
     val id = remember { lineId ?: UUID.randomUUID().toString() }
     var label by rememberSaveable { mutableStateOf(existing?.label ?: "") }
+    var lesson by rememberSaveable { mutableStateOf(existing?.lesson ?: false) }
     var day by rememberSaveable { mutableStateOf(existing?.day ?: ShulDay.EVE) }
     var fixed by rememberSaveable { mutableStateOf(existing?.time != null) }
     var hour by rememberSaveable { mutableStateOf(existing?.time?.substringBefore(':') ?: "") }
@@ -164,8 +166,8 @@ fun ShulLineEditor(viewModel: SettingsViewModel, lineId: String?, onDone: () -> 
     val m = minute.toIntOrNull()?.takeIf { it in 0..59 }
     val minutes = offset.toIntOrNull()
     val draft: ShulLine? = when {
-        fixed -> if (h != null && m != null) ShulLine(id, label.trim(), day, time = String.format(Locale.US, "%02d:%02d", h, m)) else null
-        else -> minutes?.let { ShulLine(id, label.trim(), day, anchor = anchor, minutes = it) }
+        fixed -> if (h != null && m != null) ShulLine(id, label.trim(), day, time = String.format(Locale.US, "%02d:%02d", h, m), lesson = lesson) else null
+        else -> minutes?.let { ShulLine(id, label.trim(), day, anchor = anchor, minutes = it, lesson = lesson) }
     }
     val today = remember { LocalDate.now() }
     val canSave = draft != null && label.isNotBlank()
@@ -193,9 +195,14 @@ fun ShulLineEditor(viewModel: SettingsViewModel, lineId: String?, onDone: () -> 
                 Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (lesson) t("שיעור", "Lesson") else t("תפילה", "Prayer"), Modifier.weight(1f))
+                    Switch(checked = lesson, onCheckedChange = { lesson = it })
+                }
                 OutlinedTextField(
                     value = label, onValueChange = { label = it },
-                    label = { Text(t("שם", "Label")) }, placeholder = { Text(t("מנחה וקבלת שבת", "Mincha & Kabbalat Shabbat")) },
+                    label = { Text(if (lesson) t("נושא השיעור", "Lesson topic") else t("שם", "Label")) },
+                    placeholder = { Text(if (lesson) t("פרשת השבוע", "Parsha shiur") else t("מנחה וקבלת שבת", "Mincha & Kabbalat Shabbat")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
 

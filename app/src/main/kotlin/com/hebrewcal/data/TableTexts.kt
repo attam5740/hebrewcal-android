@@ -2,6 +2,27 @@ package com.hebrewcal.data
 
 import java.util.Date
 
+/** The prayers the day sheet's Siddur section can list; the user chooses which appear. */
+enum class SiddurSection(val key: String, val labelEn: String, val labelHe: String) {
+    KIDDUSH("siddur_kiddush", "Kiddush", "קידוש"),
+    BIRKAT_HAMAZON("siddur_birkat_hamazon", "Birkat Hamazon", "ברכת המזון"),
+    AFTER_BLESSINGS("siddur_after_blessings", "After-blessings", "ברכות אחרונות"),
+    TEFILAT_HADERECH("siddur_tefilat_haderech", "Tefilat HaDerech", "תפילת הדרך"),
+    SHEVA_BRACHOT("siddur_sheva_brachot", "Sheva Brachot", "שבע ברכות");
+
+    companion object { val ALL_KEYS: Set<String> = values().map { it.key }.toSet() }
+}
+
+/** The logical Siddur prayer a [TableText] belongs to (every Kiddush variant is one Kiddush). */
+fun TableText.section(): SiddurSection = when (this) {
+    TableText.BIRKAT_HAMAZON -> SiddurSection.BIRKAT_HAMAZON
+    TableText.AFTER_BLESSINGS -> SiddurSection.AFTER_BLESSINGS
+    TableText.TEFILAT_HADERECH -> SiddurSection.TEFILAT_HADERECH
+    TableText.SHEVA_BRACHOT -> SiddurSection.SHEVA_BRACHOT
+    TableText.KIDDUSH_EVENING, TableText.KIDDUSH_DAY, TableText.KIDDUSH_YOM_TOV_EVENING,
+    TableText.KIDDUSH_YOM_TOV_DAY, TableText.KIDDUSH_ROSH_HASHANAH_EVENING -> SiddurSection.KIDDUSH
+}
+
 /** Which table texts the day sheet's Siddur section lists, and the fallback note for each. */
 object TableTexts {
 
@@ -19,7 +40,8 @@ object TableTexts {
      */
     fun rowsFor(
         times: ShabbatTimesResult?, now: Date, sunrise: Date?, yomKippur: Boolean = false,
-        tonightYomTov: Boolean = false, todayYomTov: Boolean = false, tonightRoshHashanah: Boolean = false
+        tonightYomTov: Boolean = false, todayYomTov: Boolean = false, tonightRoshHashanah: Boolean = false,
+        enabled: Set<SiddurSection> = SiddurSection.values().toSet()
     ): List<TableText> {
         val kiddush = when {
             times == null || yomKippur -> null
@@ -33,9 +55,9 @@ object TableTexts {
                 if (todayYomTov || times.isYomTov) TableText.KIDDUSH_YOM_TOV_DAY else TableText.KIDDUSH_DAY
             else -> null
         }
-        return listOfNotNull(kiddush) + listOf(
+        return (listOfNotNull(kiddush) + listOf(
             TableText.BIRKAT_HAMAZON, TableText.AFTER_BLESSINGS, TableText.TEFILAT_HADERECH, TableText.SHEVA_BRACHOT
-        )
+        )).filter { it.section() in enabled }
     }
 
     /** The reader note for a notification prayer pill: a Kiddush shown from another nusach; else null. */

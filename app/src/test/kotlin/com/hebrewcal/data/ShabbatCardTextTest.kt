@@ -19,7 +19,7 @@ class ShabbatCardTextTest {
 
     @Test
     fun textMatchesTheIdeasLogShape() {
-        val t = text(CardOptions(hebrew = false, print = false))
+        val t = text(CardOptions(hebrew = false, print = false, morningZmanim = true))
         assertTrue(t, t.startsWith("🕯️ *Shabbat Parashat Noach*\n"))
         assertTrue(t, t.trim().endsWith("Shabbat Shalom!"))
         assertTrue(t, t.contains("📍 New York City"))
@@ -28,7 +28,7 @@ class ShabbatCardTextTest {
         assertTrue(t, t.contains("🌇 Sunset: "))
         assertTrue(t, t.contains("📖 Latest Shema (GRA): "))
         assertTrue(t, t.contains("*At shul*\nShacharit: 9:00 AM"))
-        assertTrue(t, t.contains("_Candles 18 min before sunset · Havdalah at 8.5° · via Hebrew Calendar_"))
+        assertTrue(t, t.contains("\nCandles 18 min before sunset · Havdalah at 8.5° · via Hebrew Calendar\n"))
     }
 
     @Test

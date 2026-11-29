@@ -9,6 +9,7 @@ import com.hebrewcal.data.DafSequence
 import com.hebrewcal.data.ElulTehillim
 import com.hebrewcal.data.LearningPick
 import com.hebrewcal.data.NavBooks
+import com.hebrewcal.data.TanyaSpan
 import com.hebrewcal.data.Nusach
 import com.hebrewcal.data.Commentaries
 import com.hebrewcal.data.ParshaRef
@@ -188,11 +189,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         scope.launch {
             val result = repo.fetchCommentators(ref)
             val list = result.getOrDefault(emptyList())
-            val open = Commentaries.initiallyOpen(list)
+            // Every commentator starts folded; a name's text is fetched when it is first tapped.
             updateCommentary(ref) {
-                it.copy(loading = false, commentators = list, open = open, error = if (result.isFailure) OFFLINE else null)
+                it.copy(loading = false, commentators = list, open = emptySet(), error = if (result.isFailure) OFFLINE else null)
             }
-            list.filter { it.titleEn in open }.forEach { launch { loadComments(ref, it) } }
         }
     }
 
@@ -487,6 +487,8 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                     val w = spans ?: if (mode == "tanya" && !isTanyaChapterRef(resolvedRef)) null else ReaderWindows.fromRef(resolvedRef, text)
                     window = w
                     if (spans != null) bookNameEn = spans.spanBooks?.distinct()?.singleOrNull()
+                    // The cycle's first days (title page, approbation, foreword) are not chapters: name the node.
+                    if (mode == "tanya" && w == null) bookNameEn = TanyaSpan.nodeTitle(resolvedRef)
                     val elulText = if (mode == "tehillim" && elulRef.isNotBlank()) repo.fetchText(elulRef).getOrNull() else null
                     val tikkunLines = if (mode == "parsha" && spans == null) TikkunLayout.parseTorahRef(resolvedRef)?.let { tikkunRepo.linesFor(it) } else null
                     // The Shabbat maftir, shown below the parsha like the Elul Tehillim; without it, no maftir block.

@@ -127,10 +127,10 @@ internal object CardLayout {
         val zmanim = buildList {
             if (first != null) add("${if (he) "שקיעה" else "Sunset"} · ${first.gregorian}" to first.sunset)
             card.morning.forEach { (name, time) -> add((if (first != null) "$name · ${first.name}" else name) to time) }
-            card.rabbeinuTam?.let { add((if (he) "רבנו תם" else "Rabbeinu Tam") to it) }
         }
         if (zmanim.isNotEmpty()) out += Section(if (he) "זמני היום" else "ZMANIM", zmanim)
         if (card.shul.isNotEmpty()) out += Section(if (he) "בבית הכנסת" else "AT SHUL", card.shul)
+        if (card.lessons.isNotEmpty()) out += Section(if (he) "שיעורים" else "LESSONS", card.lessons)
         return out
     }
 

@@ -17,8 +17,7 @@ import java.util.TimeZone
 data class CardOptions(
     val hebrew: Boolean,
     val print: Boolean,
-    val morningZmanim: Boolean = true,
-    val rabbeinuTam: Boolean = true,
+    val morningZmanim: Boolean = false,
     val shulTimes: Boolean = true,
     val credit: Boolean = true,
     val roundShulToFive: Boolean = false
@@ -46,8 +45,9 @@ data class Card(
     val dayDates: String,
     val morning: List<Pair<String, String>>,
     val havdalah: String,
-    val rabbeinuTam: String?,
     val shul: List<Pair<String, String>>,
+    /** The shul's lessons: topic to time. */
+    val lessons: List<Pair<String, String>>,
     /** Fast, Shabbat Mevarchim and clock-change lines. */
     val notes: List<String>,
     val footer: String,
@@ -133,9 +133,6 @@ object ShabbatCard {
         }
 
         val end = shabbat(last)
-        val rtSelected = ZmanimKeys.HAVDALAH_RT in prefs.selectedZmanim || ZmanimKeys.TZET_RABBEINU_TAM in prefs.selectedZmanim
-        val rabbeinuTam = if (options.rabbeinuTam && rtSelected && prefs.havdalahOpinion != HavdalahOpinion.MINUTES_72_RT)
-            fmt(end.havdalahRt) else null
 
         val shul = if (!options.shulTimes) emptyList() else {
             val eveDay = first.minusDays(1)
@@ -146,7 +143,9 @@ object ShabbatCard {
                     ShulDay.EVE -> ShulTimes.resolve(line, eveTimes, zone, eveDay)
                     ShulDay.DAY -> ShulTimes.resolve(line, dayTimes, zone, last)
                 }
-                line.label to fmt(if (options.roundShulToFive) resolved?.let(::roundToFive) else resolved)
+                // A typed underscore (or a pasted one) reads as a stray mark on a card and in WhatsApp, where it also
+                // toggles italics: show a space instead.
+                Triple(line.label.replace('_', ' ').trim(), fmt(if (options.roundShulToFive) resolved?.let(::roundToFive) else resolved), line.lesson)
             }
         }
 
@@ -175,8 +174,8 @@ object ShabbatCard {
             dayDates = "${gregorianRange(first.minusDays(1), last, he)} · ${hebrewRange(jcal(first, israel), jcal(last, israel), hebrewFormatter, he)}",
             morning = morning,
             havdalah = fmt(end.havdalah),
-            rabbeinuTam = rabbeinuTam,
-            shul = shul,
+            shul = shul.filterNot { it.third }.map { it.first to it.second },
+            lessons = shul.filter { it.third }.map { it.first to it.second },
             notes = notes,
             footer = footer(prefs, he),
             credit = if (options.credit) (if (he) "באמצעות לוח שנה עברי" else "via Hebrew Calendar") else null,
@@ -281,9 +280,9 @@ object ShabbatCard {
             return if (!close) "" else if (he) near.displayNameHe else near.name
         }
         return when {
-            he -> CityDatabase.hebrewNameFor(typed)
+            he -> CityDatabase.hebrewNameFor(typed).replace('_', ' ')
             known != null -> known.name
-            else -> typed
+            else -> typed.replace('_', ' ')   // a typed underscore would show (and italicise in WhatsApp)
         }
     }
 

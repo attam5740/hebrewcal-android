@@ -391,6 +391,11 @@ fun HebrewDateWidgetContent(
             // nested Column / Row (which gets its own child budget).
             if (learningLabels.isNotEmpty()) {
                 val hebrew = prefs.language == CalendarLanguage.HEBREW
+                // Rows lay out left-to-right unless the phone itself is set to a right-to-left language, where
+                // Android mirrors them already: put the glyph first only when the app's language and the phone's
+                // direction disagree.
+                val deviceRtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+                val flip = hebrew != deviceRtl
                 fun openPick(pick: LearningPick) = actionStartActivity<TextReaderActivity>(
                     actionParametersOf(
                         ActionParameters.Key<String>(TextReaderActivity.EXTRA_MODE) to "learning",
@@ -405,7 +410,8 @@ fun HebrewDateWidgetContent(
                     // SMALL: glyphs only, every pick present.
                     // Each glyph is a full 20dp inside a 28dp tap target (spacing outside the glyph's size).
                     Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.End) {
-                        learningLabels.keys.forEach { pick ->
+                        // Right-aligned: in Hebrew the first pick should lead on the right, so reverse.
+                        (if (flip) learningLabels.keys.reversed() else learningLabels.keys.toList()).forEach { pick ->
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = GlanceModifier.size(width = 28.dp, height = 28.dp).clickable(openPick(pick))
@@ -423,7 +429,7 @@ fun HebrewDateWidgetContent(
                     // limit, so each pill carries its own top gap (8dp first, 4dp after).
                     learningLabels.entries.forEachIndexed { i, (pick, label) ->
                         PillRow(pick.glyphRes(), label ?: if (hebrew) pick.labelHe else pick.labelEn,
-                            if (i == 0) 8.dp else 4.dp, pillColor, openPick(pick))
+                            if (i == 0) 8.dp else 4.dp, pillColor, openPick(pick), flip)
                     }
                 }
             }
@@ -502,20 +508,30 @@ class HebrewDateWidgetReceiver : GlanceAppWidgetReceiver() {
 
 /** One reader pill: a glyph (tinted like the text) before its label, the whole row tapping through. */
 @androidx.compose.runtime.Composable
-private fun PillRow(glyph: Int, label: String, top: androidx.compose.ui.unit.Dp, tint: ColorProvider, action: androidx.glance.action.Action) {
+private fun PillRow(glyph: Int, label: String, top: androidx.compose.ui.unit.Dp, tint: ColorProvider, action: androidx.glance.action.Action, flip: Boolean) {
+    // Glance lays the row out left-to-right, so to lead with the glyph a Hebrew line (which the column flushes
+    // to the right edge) puts the label first and the glyph last: the glyph then sits on the right, where a
+    // right-to-left line begins. [flip] is that case; an English line keeps the glyph first (left).
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = GlanceModifier.padding(top = top).clickable(action)
     ) {
-        androidx.glance.Image(
-            provider = ImageProvider(glyph), contentDescription = null,
-            colorFilter = androidx.glance.ColorFilter.tint(tint),
-            modifier = GlanceModifier.size(width = 19.dp, height = 19.dp)
-        )
-        Text(
-            text = label,
-            style = TextStyle(textAlign = TextAlign.End, color = tint, fontSize = TextUnit(12f, TextUnitType.Sp), fontWeight = FontWeight.Bold),
-            modifier = GlanceModifier.padding(start = 4.dp)
-        )
+        val glyphImage = GlanceModifier.size(width = 19.dp, height = 19.dp)
+        val labelStyle = TextStyle(textAlign = TextAlign.End, color = tint, fontSize = TextUnit(12f, TextUnitType.Sp), fontWeight = FontWeight.Bold)
+        if (flip) {
+            Text(text = label, style = labelStyle)
+            androidx.glance.Image(
+                provider = ImageProvider(glyph), contentDescription = null,
+                colorFilter = androidx.glance.ColorFilter.tint(tint),
+                modifier = glyphImage.padding(start = 4.dp)
+            )
+        } else {
+            androidx.glance.Image(
+                provider = ImageProvider(glyph), contentDescription = null,
+                colorFilter = androidx.glance.ColorFilter.tint(tint),
+                modifier = glyphImage
+            )
+            Text(text = label, style = labelStyle, modifier = GlanceModifier.padding(start = 4.dp))
+        }
     }
 }

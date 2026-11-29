@@ -615,6 +615,35 @@ fun MainSettingsScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+            SettingsSectionHeader(icon = Icons.Default.MenuBook, title = "Siddur")
+            Text(
+                "Which prayers the day sheet's Siddur list shows (the Kiddush of the day appears when one is due)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    SiddurSection.values().forEach { section ->
+                        val checked = section.key in prefs.siddurSections
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .toggleable(value = checked, role = Role.Checkbox) { on -> viewModel.setSiddurSection(section.key, on) }
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("${section.labelHe} · ${section.labelEn}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
             SettingsSectionHeader(icon = Icons.Default.SettingsBackupRestore, title = "Backup")
 
             val backupStatus by viewModel.backupStatus.collectAsState()

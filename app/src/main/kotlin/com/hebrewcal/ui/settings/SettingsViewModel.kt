@@ -55,6 +55,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         notifyServiceRefresh()
     }
 
+    fun setSiddurSection(key: String, on: Boolean) = viewModelScope.launch {
+        prefsRepo.updateSiddurSection(key, on)
+    }
+
     fun setPrayerButton(key: String, on: Boolean) = viewModelScope.launch {
         prefsRepo.updatePrayerButton(key, on)
         notifyServiceRefresh()

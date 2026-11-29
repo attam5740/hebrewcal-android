@@ -27,7 +27,9 @@ data class ShulLine(
     val time: String? = null,
     val anchor: Anchor? = null,
     /** Offset from [anchor]; negative means before it. */
-    val minutes: Int = 0
+    val minutes: Int = 0,
+    /** A lesson (the label is its topic) rather than a prayer; the card lists lessons apart. */
+    val lesson: Boolean = false
 )
 
 /** Storage format for the schedule (one JSON array in a single preference string) and its resolution to times. */

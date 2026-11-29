@@ -19,8 +19,7 @@ data class ShareOptions(
     val hebrew: Boolean,
     val sendAs: SendAs = SendAs.BOTH,
     val print: Boolean = false,
-    val morningZmanim: Boolean = true,
-    val rabbeinuTam: Boolean = true,
+    val morningZmanim: Boolean = false,
     val shulTimes: Boolean = true,
     val credit: Boolean = true
 ) {
@@ -29,18 +28,16 @@ data class ShareOptions(
     val includesImage get() = sendAs != SendAs.TEXT
     val includesText get() = sendAs != SendAs.IMAGE
 
-    /** [rabbeinuTamAvailable]: Rabbeinu Tam is among the user's chosen zmanim. */
-    fun toCardOptions(rabbeinuTamAvailable: Boolean) = CardOptions(
+    fun toCardOptions() = CardOptions(
         hebrew = hebrew,
         print = print,
         morningZmanim = morningZmanim,
-        rabbeinuTam = rabbeinuTam && rabbeinuTamAvailable,
         shulTimes = shulTimes,
         credit = credit
     )
 
     /** The options as saveable values (booleans and the send-as name), for surviving rotation. */
-    fun toSaveList(): List<Any> = listOf(hebrew, sendAs.name, print, morningZmanim, rabbeinuTam, shulTimes, credit)
+    fun toSaveList(): List<Any> = listOf(hebrew, sendAs.name, print, morningZmanim, shulTimes, credit)
 
     companion object {
         /** The options [toSaveList] wrote. */
@@ -49,9 +46,8 @@ data class ShareOptions(
             sendAs = SendAs.valueOf(saved[1] as String),
             print = saved[2] as Boolean,
             morningZmanim = saved[3] as Boolean,
-            rabbeinuTam = saved[4] as Boolean,
-            shulTimes = saved[5] as Boolean,
-            credit = saved[6] as Boolean
+            shulTimes = saved[4] as Boolean,
+            credit = saved[5] as Boolean
         )
     }
 }
