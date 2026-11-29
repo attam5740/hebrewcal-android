@@ -21,6 +21,16 @@ which is what F-Droid shows.
   links back to the day's reading.
 - **Labels**: the notification and the widget name the day's reading on the Parsha item.
 - **Offline**: the readings for the next seven days are downloaded ahead together with the parsha.
+- **Siddur section**: the day sheet has a "Siddur" section with Birkat Hamazon, the after-blessings
+  (Me'ein Shalosh and Borei Nefashot), Tefilat HaDerech and Sheva Brachot, and Kiddush for Friday
+  night, Shabbat day, and Yom Tov evening and day, shown only while they apply. Texts come from your
+  siddur (Ashkenaz, Sefard, Edot HaMizrach or Chabad). Where your siddur lacks a text, it is shown
+  from another nusach, with a note saying so.
+- **Kiddush button**: the notification offers Kiddush while it is said. In the evening that is from
+  candle lighting, or from nightfall when the eve is itself Shabbat or Yom Tov. By day it is from
+  three hours after sunrise until mincha gedola. It has its own switch in Settings. The notification
+  keeps at most three prayer buttons, with Kiddush ahead of Arvit and Bedtime Shema.
+- **Offline**: these texts are downloaded ahead, so they open at the table without a connection.
 
 ## 1.26 (version code 33)
 

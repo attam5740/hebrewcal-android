@@ -1,7 +1,7 @@
 Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notification and home screen widget, with Jewish calendar information and optional halachic prayer times.
 
 <b>Calendar</b>
-• Hebrew date in Hebrew script (כ״ב ניסן תשפ״ו) or English transliteration
+• Hebrew date in Hebrew script (כ״ב ניסן תשפ״ו) or transliteration
 • Jewish holidays — Yom Tov, Chol HaMoed, Rosh Chodesh, fast days, and minor holidays
 • Fast days show start and end times
 • Shabbat label with the parsha and haftarah
@@ -11,8 +11,8 @@ Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notific
 
 <b>Calendar screen</b>
 • Full month grid, Hebrew or Gregorian, both dates in every cell
-• Tap a day for holidays, fast times, and zmanim for that date
-• Day sheet links open the parsha, haftarah and daily Tehillim in the reader
+• Tap a day for holidays, fast times and zmanim
+• Day sheet links open the parsha, haftarah and Tehillim in the reader
 • Tap the month heading to jump to any month and year
 
 <b>Shabbat &amp; Yom Tov</b>
@@ -26,41 +26,42 @@ Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notific
 • Jerusalem compass: direction and distance to Jerusalem from your city
 
 <b>Zmanim (Prayer Times)</b>
-• Halachic times calculated by KosherJava — Alot HaShachar, HaNetz, Sof Zman Shema (GRA &amp; MGA), Chatzot, Mincha, Shkiah, Tzet HaKochavim, and more
-• City from a built-in list of hundreds of Jewish communities
+• Halachic times calculated by KosherJava: Alot HaShachar, HaNetz, Sof Zman Shema (GRA &amp; MGA), Chatzot, Mincha, Shkiah, Tzet, and more
+• City from a built-in list of Jewish communities
 • 12-hour or 24-hour time format
 
 <b>Torah &amp; Tehillim Reader</b>
 • Learning picks — Tehilim, Parsha, Haftarah, Tanya and Daf Yomi — a reader segment each, also on widget, notification and day sheet
-• Translucent reader, right-to-left text, pinch-to-zoom
+• Translucent right-to-left reader, pinch-to-zoom
 • Nikkud and te'amim toggles; Hebrew or English text (Sefaria)
 • Readings for Rosh Chodesh, Chanukah, fasts, Purim and Yom Tov; the five Megillot on their days
 • Tikkun mode: unvocalized STaM script with Torah-scroll line layout (tikkun.io)
 • Parsha by chapters or aliyot (today's aliyah open), incl. double portions
-• Customary Elul Tehillim: three extra daily chapters through Yom Kippur
+• Elul Tehillim: three extra daily chapters through Yom Kippur
 • Scroll on into the next or previous chapter
 • Navigation dial to any chapter, parsha, haftarah or Tanya
 • Daf Yomi — today's daf, with a tractate and daf navigator
-• Hold a verse or Daf passage for commentaries: Rashi, Ramban, Tosafot and more
+• Hold a verse or Daf passage for commentaries: Rashi, Ramban, Tosafot, more
 • Talmud: William Davidson Edition (Koren), CC BY-NC
 • Offline downloads of upcoming readings on Wi‑Fi
 
 <b>Personal dates</b>
 • Yahrzeit, Hebrew birthday (bar/bat mitzvah at 13/12) and wedding, entered by Gregorian or Hebrew date; recurs on the Hebrew date
-• Rose dot on calendar and month widget; notified on the day, and the evening before for a yahrzeit
+• Rose dot on calendar and month widget; notified on the day, and the evening before a yahrzeit
 • Advance reminders you can silence per occurrence
 
-<b>Siddur at prayer times</b>
-• While a prayer's time is open, the notification offers it from your siddur (Ashkenaz, Sefard, Edot HaMizrach, Chabad): Birchot HaShachar, Shacharit, Mincha, candle lighting, Havdalah, Arvit, Kriat Shema al HaMita
+<b>Siddur</b>
+• While a prayer's time is open, the notification offers it from your siddur (Ashkenaz, Sefard, Edot HaMizrach, Chabad): Shacharit, Mincha, Arvit, Kiddush, Havdalah, candle lighting, Kriat Shema al HaMita
+• Birkat Hamazon, Kiddush, Tefilat HaDerech and Sheva Brachot from the day sheet, downloaded ahead for the table
 
 <b>Display</b>
-• Persistent lockscreen notification, visible without unlocking
+• Persistent lockscreen notification, no unlock needed
 • Home screen date widget with adjustable transparency, and a month-calendar widget with its own month navigator (tap a day to open it)
-• Survives Do Not Disturb and Bedtime mode with optional DND bypass
+• Survives Do Not Disturb and Bedtime mode, optional DND bypass
 • Save and restore all settings, personal dates included, to a file
 
 <b>Privacy</b>
 • No analytics or tracking
-• Personal dates stay on your device and in your own backup file
+• Personal dates stay on your device and in your backup file
 • Location used only once to match the nearest city; stored locally and never transmitted
 • Calendar and zmanim work fully offline; texts come from the Sefaria API and are cached for offline use
