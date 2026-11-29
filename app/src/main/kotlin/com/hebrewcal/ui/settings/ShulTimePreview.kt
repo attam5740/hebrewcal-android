@@ -27,6 +27,19 @@ object ShulTimePreview {
         Anchor.SUNRISE -> if (hebrew) "זריחה" else "sunrise"
     }
 
+    /**
+     * The anchors a rule on [day] can count from: the eve has sunset and candle lighting, the day has sunrise,
+     * sunset and havdalah. Others never resolve on that day, so the editor does not offer them.
+     */
+    fun allowedAnchors(day: ShulDay): List<Anchor> = when (day) {
+        ShulDay.EVE -> listOf(Anchor.SUNSET, Anchor.CANDLE_LIGHTING)
+        ShulDay.DAY -> listOf(Anchor.SUNRISE, Anchor.SUNSET, Anchor.HAVDALAH)
+    }
+
+    /** [anchor] if a rule on [day] can count from it, else the day's first allowed anchor. */
+    fun anchorFor(day: ShulDay, anchor: Anchor): Anchor =
+        allowedAnchors(day).let { if (anchor in it) anchor else it.first() }
+
     /** The rule as a short chip: "fixed" for a clock time, else "sunset − 10", "havdalah + 15", or the bare anchor for 0. */
     fun chip(line: ShulLine, hebrew: Boolean): String {
         if (line.time != null) return if (hebrew) "קבוע" else "fixed"

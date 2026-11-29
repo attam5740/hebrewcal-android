@@ -37,10 +37,13 @@ object ShulTimes {
 
     fun encode(lines: List<ShulLine>): String = format.encodeToString(serializer, lines)
 
-    /** The lines in [stored], or an empty list if it is missing or unreadable. */
+    /**
+     * The lines in [stored], or an empty list if it is missing or unreadable. A repeated id (a hand-edited
+     * backup) keeps only its first line, since the editor list is keyed by id.
+     */
     fun decode(stored: String?): List<ShulLine> {
         if (stored.isNullOrBlank()) return emptyList()
-        return runCatching { format.decodeFromString(serializer, stored) }.getOrDefault(emptyList())
+        return runCatching { format.decodeFromString(serializer, stored) }.getOrDefault(emptyList()).distinctBy { it.id }
     }
 
     /** The zmanim of one day that rules can count from. */

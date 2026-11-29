@@ -74,6 +74,16 @@ class ShulTimesTest {
     }
 
     @Test
+    fun aRepeatedIdKeepsOnlyItsFirstLine() {
+        val stored = ShulTimes.encode(listOf(
+            ShulLine("1", "Mincha", ShulDay.EVE, time = "16:00"),
+            ShulLine("2", "Shacharit", ShulDay.DAY, time = "09:00"),
+            ShulLine("1", "Maariv", ShulDay.DAY, anchor = Anchor.HAVDALAH)
+        ))
+        assertEquals(listOf("Mincha", "Shacharit"), ShulTimes.decode(stored).map { it.label })
+    }
+
+    @Test
     fun corruptOrMissingStringDecodesToEmpty() {
         assertEquals(emptyList<ShulLine>(), ShulTimes.decode("not json {"))
         assertEquals(emptyList<ShulLine>(), ShulTimes.decode(null))

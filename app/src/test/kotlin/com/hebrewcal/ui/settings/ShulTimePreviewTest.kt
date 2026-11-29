@@ -10,6 +10,7 @@ import java.time.LocalDate
 import java.util.Date
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -70,6 +71,24 @@ class ShulTimePreviewTest {
         }.sunset
         val line = rule(Anchor.SUNSET, -10)
         assertEquals(Date(sunset.time - 10 * 60_000L), ShulTimePreview.coming(line, nyPrefs, sunday, ny))
+    }
+
+    @Test fun eachDayOffersOnlyAnchorsThatResolve() {
+        assertEquals(listOf(Anchor.SUNSET, Anchor.CANDLE_LIGHTING), ShulTimePreview.allowedAnchors(ShulDay.EVE))
+        assertEquals(listOf(Anchor.SUNRISE, Anchor.SUNSET, Anchor.HAVDALAH), ShulTimePreview.allowedAnchors(ShulDay.DAY))
+        for (day in ShulDay.values()) for (a in ShulTimePreview.allowedAnchors(day)) {
+            assertNotNull("$day $a", ShulTimePreview.coming(ShulLine("id", "x", day, anchor = a), nyPrefs, sunday, ny))
+        }
+        assertNull(ShulTimePreview.coming(ShulLine("id", "x", ShulDay.EVE, anchor = Anchor.HAVDALAH), nyPrefs, sunday, ny))
+        assertNull(ShulTimePreview.coming(ShulLine("id", "x", ShulDay.DAY, anchor = Anchor.CANDLE_LIGHTING), nyPrefs, sunday, ny))
+    }
+
+    @Test fun switchingDayResetsAnAnchorTheNewDayLacks() {
+        assertEquals(Anchor.SUNRISE, ShulTimePreview.anchorFor(ShulDay.DAY, Anchor.CANDLE_LIGHTING))
+        assertEquals(Anchor.SUNSET, ShulTimePreview.anchorFor(ShulDay.EVE, Anchor.HAVDALAH))
+        assertEquals(Anchor.SUNSET, ShulTimePreview.anchorFor(ShulDay.EVE, Anchor.SUNRISE))
+        assertEquals(Anchor.SUNSET, ShulTimePreview.anchorFor(ShulDay.DAY, Anchor.SUNSET))
+        assertEquals(Anchor.HAVDALAH, ShulTimePreview.anchorFor(ShulDay.DAY, Anchor.HAVDALAH))
     }
 
     @Test fun comingWithoutLocationIsNull() {

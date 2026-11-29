@@ -199,12 +199,16 @@ fun ShulLineEditor(viewModel: SettingsViewModel, lineId: String?, onDone: () -> 
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
 
-                val days = listOf(ShulDay.EVE to t("ערב שבת", "Friday evening"), ShulDay.DAY to t("יום שבת", "Shabbat day"))
+                // Eve lines also print on Yom Tov cards, so the labels name both.
+                val days = listOf(
+                    ShulDay.EVE to t("ערב (שישי / ערב יום טוב)", "Eve (Friday / Erev Yom Tov)"),
+                    ShulDay.DAY to t("יום (שבת / יום טוב)", "Day (Shabbat / Yom Tov)")
+                )
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     days.forEachIndexed { i, (d, name) ->
                         SegmentedButton(
                             shape = SegmentedButtonDefaults.itemShape(index = i, count = days.size),
-                            onClick = { day = d }, selected = day == d, icon = {}
+                            onClick = { day = d; anchor = ShulTimePreview.anchorFor(d, anchor) }, selected = day == d, icon = {}
                         ) { Text(name) }
                     }
                 }
@@ -242,7 +246,7 @@ fun ShulLineEditor(viewModel: SettingsViewModel, lineId: String?, onDone: () -> 
                             modifier = Modifier.menuAnchor().fillMaxWidth()
                         )
                         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                            for (a in Anchor.values()) {
+                            for (a in ShulTimePreview.allowedAnchors(day)) {
                                 DropdownMenuItem(
                                     text = { Text(ShulTimePreview.anchorName(a, hebrew).replaceFirstChar { it.uppercase() }) },
                                     onClick = { anchor = a; open = false }
