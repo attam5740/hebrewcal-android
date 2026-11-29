@@ -24,7 +24,8 @@ object Commentaries {
     fun textUrl(commentRef: String) = "https://www.sefaria.org/api/texts/" + enc(commentRef) + "?context=0&commentary=0"
 
     private val TANAKH = TorahNavigation.BOOKS.map { it.en }.toSet() + "Psalms" +
-        NavBooks.PROPHETS.flatMap { g -> g.books.map { it.ref } }
+        NavBooks.PROPHETS.flatMap { g -> g.books.map { it.ref } } +
+        listOf("Esther", "Lamentations", "Song of Songs", "Ruth", "Ecclesiastes")
 
     /**
      * The Sefaria ref of verse (or Daf passage) [verse] of [chapter] in reader book [book], or null

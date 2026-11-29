@@ -201,10 +201,18 @@ class SpecialReadingsTest {
         assertEquals("Numbers.9.1-14||Numbers.28.19-25", on(2025, 4, 18)!!.torah!!.ref)
     }
 
-    @Test fun cholHamoedPesachIsraelKeepsEachDaysReading() {
-        assertEquals("Exodus.22.24-23.19||Numbers.28.19-25", on(2027, 4, 25, israel = true)!!.torah!!.ref)  // 18 Nisan
-        assertEquals("Exodus.34.1-26||Numbers.28.19-25", on(2027, 4, 26, israel = true)!!.torah!!.ref)      // 19 Nisan
+    @Test fun cholHamoedPesachIsraelShiftsAfterAShabbatOn17Nisan() {
+        // 5787: 15 Nisan is Thursday 2027-04-22, Shabbat 17 Nisan 2027-04-24 read Exodus 33:12-34:26. This row
+        // follows the Diaspora branch's logic (the weekdays after it read Exodus 13, 22, Numbers 9), not
+        // Hebcal, whose Israel row reads Exodus 34 twice and never Kadesh; pending a rabbinic check.
+        assertEquals("Exodus.13.1-16||Numbers.28.19-25", on(2027, 4, 25, israel = true)!!.torah!!.ref)      // 18 Nisan
+        assertEquals("Exodus.22.24-23.19||Numbers.28.19-25", on(2027, 4, 26, israel = true)!!.torah!!.ref)  // 19 Nisan
         assertEquals("Numbers.9.1-14||Numbers.28.19-25", on(2027, 4, 27, israel = true)!!.torah!!.ref)      // 20 Nisan
+        assertEquals("Numbers 28:19-28:25", on(2027, 4, 26, israel = true)!!.torah!!.aliyot.last())
+        // 5784: Shabbat on 19 Nisan (2024-04-27); each weekday keeps its own portion.
+        assertEquals("Exodus.13.1-16||Numbers.28.19-25", on(2024, 4, 25, israel = true)!!.torah!!.ref)      // 17 Nisan
+        assertEquals("Exodus.22.24-23.19||Numbers.28.19-25", on(2024, 4, 26, israel = true)!!.torah!!.ref)  // 18 Nisan
+        assertEquals("Numbers.9.1-14||Numbers.28.19-25", on(2024, 4, 28, israel = true)!!.torah!!.ref)      // 20 Nisan
         assertEquals("Exodus.13.1-16||Numbers.28.19-25", on(2025, 4, 15, israel = true)!!.torah!!.ref)      // 17 Nisan 5785
     }
 

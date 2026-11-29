@@ -22,7 +22,10 @@ sealed interface SegmentPortion {
         val megillah: SpecialReading? = null,
         /** Partition by aliyot with the first open (special readings); [openAliyah] stays null. */
         val foldAliyot: Boolean = false,
-        /** Shabbat Rosh Chodesh or Chanukah: the day's maftir, read after the weekly parsha (shown below it). */
+        /**
+         * The day's maftir, shown below the reading: on Shabbat Rosh Chodesh or Chanukah after the weekly
+         * parsha, on a Yom Tov after the day's own reading.
+         */
         val maftir: SpecialReading? = null
     ) : SegmentPortion
 
@@ -92,13 +95,23 @@ object SegmentPortions {
         return when {
             torah != null -> SegmentPortion.Text(
                 "parsha", torah.ref, if (hebrew) day.nameHe else day.nameEn, aliyot = torah.aliyot,
-                weeklyAlternative = weekly, megillah = day.megillah, foldAliyot = true
+                weeklyAlternative = weekly, megillah = day.megillah, foldAliyot = true, maftir = maftir
             )
             weekly == null -> null
             maftir != null -> weekly.copy(maftir = maftir, megillah = day.megillah)
             day.megillah != null -> weekly.copy(megillah = day.megillah)
             else -> null
         }
+    }
+
+    /**
+     * The Haftarah row's label: the day's own haftarah from [special] (a Yom Tov, Tisha B'Av) when the table
+     * gives one, else the first of the [weekly] feed's (the coming Shabbat's); null when there is neither.
+     */
+    fun haftarahLabel(special: DayReadings?, weekly: ParshaRef?, hebrew: Boolean): String? {
+        special?.haftarah?.let { return if (hebrew) it.labelHe else it.labelEn }
+        val h = weekly?.haftarot?.firstOrNull() ?: return null
+        return if (hebrew) h.nameHe else h.nameEn
     }
 
     /** The day sheet's learning rows: the user's [picks] for today, all five (in pick order) for any other day. */

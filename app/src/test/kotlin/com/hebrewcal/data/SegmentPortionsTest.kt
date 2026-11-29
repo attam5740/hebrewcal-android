@@ -155,6 +155,27 @@ class SegmentPortionsTest {
             (portion(LearningPick.HAFTARAH, advanced = LocalDate.of(2027, 4, 22), weekly = null) as SegmentPortion.Text).ref)
     }
 
+    @Test fun weekdayYomTovCarriesItsMaftir() {
+        val p = portion(LearningPick.PORTION, advanced = LocalDate.of(2027, 4, 22), weekly = weeklyMiketz) as SegmentPortion.Text
+        assertEquals("Pesach I", p.title); assertEquals("Exodus.12.21-51", p.ref)
+        assertEquals("Numbers.28.16-25", p.maftir!!.ref)
+        assertEquals("Numbers.29.1-6", (portion(LearningPick.PORTION, advanced = LocalDate.of(2026, 9, 13), weekly = weeklyMiketz)
+            as SegmentPortion.Text).maftir!!.ref)                                 // 2 Tishrei 5787, Sunday
+    }
+
+    @Test fun theHaftarahLabelIsTodaysOnAHolyDay() {
+        val pesach = SpecialReadings.forDate(LocalDate.of(2027, 4, 22), false, Nusach.ASHKENAZ)
+        assertEquals(pesach!!.haftarah!!.labelEn, SegmentPortions.haftarahLabel(pesach, weekly, hebrew = false))
+        assertEquals(pesach.haftarah!!.labelHe, SegmentPortions.haftarahLabel(pesach, weekly, hebrew = true))
+        assertEquals(pesach.haftarah!!.labelEn, SegmentPortions.haftarahLabel(pesach, null, hebrew = false))
+        // A special day without its own haftarah (Rosh Chodesh on a weekday) and an ordinary day: the feed's.
+        val roshChodesh = SpecialReadings.forDate(LocalDate.of(2026, 11, 11), false, Nusach.ASHKENAZ)
+        assertNull(roshChodesh!!.haftarah)
+        assertEquals("Isaiah 60:1-22", SegmentPortions.haftarahLabel(roshChodesh, weekly, hebrew = false))
+        assertEquals("ישעיהו ס", SegmentPortions.haftarahLabel(null, weekly, hebrew = true))
+        assertNull(SegmentPortions.haftarahLabel(null, null, hebrew = false))
+    }
+
     @Test fun israelAndNusachReachTheTable() {
         // Pesach II: Yom Tov in the Diaspora, Chol HaMoed (no haftarah) in Israel.
         val day2 = LocalDate.of(2027, 4, 23)

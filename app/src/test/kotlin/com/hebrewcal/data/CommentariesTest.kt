@@ -53,6 +53,14 @@ class CommentariesTest {
         assertEquals("Psalms 90:1", Commentaries.verseRef("Psalms", 90, 1))
     }
 
+    @Test fun theMegillotHaveCommentaries() {
+        assertEquals("Esther 3:1", Commentaries.verseRef("Esther", 3, 1))
+        assertEquals("Lamentations 1:1", Commentaries.verseRef("Lamentations", 1, 1))
+        assertEquals("Song of Songs 2:4", Commentaries.verseRef("Song_of_Songs", 2, 4))
+        assertEquals("Ruth 1:16", Commentaries.verseRef("Ruth", 1, 16))
+        assertEquals("Ecclesiastes 1:2", Commentaries.verseRef("Ecclesiastes", 1, 2))
+    }
+
     @Test fun tanyaHasNoCommentaries() {
         assertNull(Commentaries.verseRef("Tanya, Part I; Likkutei Amarim", 12, 3))
     }

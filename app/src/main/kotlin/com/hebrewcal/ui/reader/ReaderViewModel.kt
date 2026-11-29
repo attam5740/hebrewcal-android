@@ -240,6 +240,11 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         val b = book.replace('_', ' ')
         val name = if (!hebrew) b else when (b) {
             "Psalms" -> "תהילים"
+            "Esther" -> "אסתר"
+            "Lamentations" -> "איכה"
+            "Song of Songs" -> "שיר השירים"
+            "Ruth" -> "רות"
+            "Ecclesiastes" -> "קהלת"
             else -> TorahNavigation.BOOKS.firstOrNull { it.en == b }?.he
                 ?: NavBooks.PROPHETS.flatMap { it.books }.firstOrNull { it.ref == b }?.he ?: b
         }
@@ -371,8 +376,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                         trimLast = portion.trimLast,
                         fallbackRef = if (pick == LearningPick.TANYA) daily?.tanyaRef.orEmpty() else portion.weeklyAlternative?.ref.orEmpty(),
                         openAliyah = portion.openAliyah, special = special)
-                    // A festival week with several haftarot: the first opens, and the reader offers the others.
-                    if (pick == LearningPick.HAFTARAH) weekly?.haftarot?.takeIf { it.size > 1 }?.let { haftarahChoices.value = it }
+                    // A festival week with several haftarot: the first opens, and the reader offers the others;
+                    // not when the table gave today's own haftarah (the feed's alternatives are the coming Shabbat's).
+                    val ownHaftarah = SpecialReadings.forDate(date, !diasporaPref, latestPrefs?.nusach ?: Nusach.ASHKENAZ)?.haftarah != null
+                    if (pick == LearningPick.HAFTARAH && !ownHaftarah) weekly?.haftarot?.takeIf { it.size > 1 }?.let { haftarahChoices.value = it }
                 }
             }
         }

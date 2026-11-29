@@ -258,8 +258,8 @@ fun DaySheet(
                             }
                             pick == LearningPick.PORTION ->
                                 LinkRow(rowLabel, if (hebrew) dayParsha.nameHe else dayParsha.nameEn) { openLearning(pick) }
-                            else -> dayParsha.haftarot.firstOrNull()?.let { h ->
-                                LinkRow(rowLabel, if (hebrew) h.nameHe else h.nameEn) { openLearning(pick) }
+                            else -> SegmentPortions.haftarahLabel(special, dayParsha, hebrew)?.let { h ->
+                                LinkRow(rowLabel, h) { openLearning(pick) }
                             }
                         }
                         LearningPick.TANYA, LearningPick.DAF -> LinkRow(rowLabel, "") { openLearning(pick) }

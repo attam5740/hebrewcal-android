@@ -185,11 +185,11 @@ object SpecialReadings {
         val nameEn = "Chol HaMoed Pesach Day ${d - 15}"
         val nameHe = "חול המועד פסח"
         if (cal.dayOfWeek == SHABBAT) return Entry(day(nameEn, nameHe, megillah = SONG_OF_SONGS))
-        val portion = if (cal.inIsrael) {
-            // Israel keeps each day's own portion; the one a Shabbat falls on is simply not read.
-            when (d) { 16 -> PESACH_CHM_LEVITICUS; 17 -> PESACH_CHM_13; 18 -> PESACH_CHM_22; 19 -> PESACH_CHM_34; else -> PESACH_CHM_9 }
-        } else {
-            // Diaspora: the weekdays read in order; a Shabbat Chol HaMoed already read Exodus 34, so it drops.
+        // 16 Nisan in Israel reads Leviticus 22-23. From 17 Nisan the weekdays read in order; a Shabbat
+        // Chol HaMoed already read Exodus 33:12-34:26, so Exodus 34 drops. In Israel this matters only when
+        // the Shabbat is 17 Nisan (18-20 then read Exodus 13, 22, Numbers 9); with Shabbat on 19 Nisan the
+        // sequence is each day's own portion anyway.
+        val portion = if (d == 16) PESACH_CHM_LEVITICUS else {
             val shabbatInside = (17..20).any { isShabbat(cal, it) }
             val order = listOfNotNull(PESACH_CHM_13, PESACH_CHM_22, if (shabbatInside) null else PESACH_CHM_34, PESACH_CHM_9)
             order[(17..d).count { !isShabbat(cal, it) } - 1]
