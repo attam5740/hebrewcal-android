@@ -4,6 +4,24 @@ All notable changes to Hebrew Calendar are listed here, newest first.
 Version codes match `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`,
 which is what F-Droid shows.
 
+## Unreleased
+
+### Added
+- **Special-day readings**: on a day with a Torah reading of its own (Rosh Chodesh, Chanukah, the
+  fast days, Purim and every Yom Tov day, in the Diaspora and in Israel) the day sheet shows a
+  "Today's reading" row above the Parsha row. The Parsha pick opens that reading, with its aliyot
+  folded and the first one open. Yom Tov and fast-day haftarot come from the same table, and
+  Edot HaMizrach has its own where it differs. Tanya is unchanged.
+- **The five Megillot**: Esther on Purim, Eicha on Tisha B'Av, and Shir HaShirim, Ruth and Kohelet
+  on their festival days get a "Megillah" row and a "Megillat ... ›" link. They open whole, and
+  the commentary long-press works in them.
+- **Maftir block**: on Shabbat Rosh Chodesh and Shabbat Chanukah the maftir shows as its own block
+  below the parsha.
+- **Link rows**: a day's reading shows a "This week: <parsha> ›" link to the weekly parsha, which
+  links back to the day's reading.
+- **Labels**: the notification and the widget name the day's reading on the Parsha item.
+- **Offline**: the readings for the next seven days are downloaded ahead together with the parsha.
+
 ## 1.26 (version code 33)
 
 ### Added

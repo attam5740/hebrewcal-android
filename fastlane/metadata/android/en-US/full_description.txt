@@ -12,16 +12,16 @@ Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notific
 <b>Calendar screen</b>
 • Full month grid, Hebrew or Gregorian, both dates in every cell
 • Tap a day for holidays, fast times, and zmanim for that date
-• Links from the day sheet open the parsha, haftarah, and daily Tehillim directly in the reader
+• Day sheet links open the parsha, haftarah and daily Tehillim in the reader
 • Tap the month heading to jump to any month and year
 
 <b>Shabbat &amp; Yom Tov</b>
 • Candle-lighting time with a live countdown on Friday and Erev Yom Tov
-• Havdalah time by your chosen opinion: 8.5°, 42, 50 or 72 minutes (Rabbeinu Tam); tap it for the text
+• Havdalah by your chosen opinion: 8.5°, 42, 50 or 72 minutes (Rabbeinu Tam); tap it for the text
 • Shabbat Shalom banner on the lockscreen during Shabbat and Yom Tov
 
 <b>Sun, moon &amp; direction</b>
-• Sun arc for today with the time left until sunset and the current sha'ah zmanit
+• Sun arc for today with time left until sunset and the current sha'ah zmanit
 • The moon drawn in its current phase, with its illumination, and the Birkat HaLevana window with its text
 • Jerusalem compass: direction and distance to Jerusalem from your city
 
@@ -31,16 +31,17 @@ Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notific
 • 12-hour or 24-hour time format
 
 <b>Torah &amp; Tehillim Reader</b>
-• Learning picks — Tehilim, Parsha, Haftarah, Tanya and Daf Yomi — one reader segment each, also on the widget, notification and day sheet
-• Translucent reader with right-to-left text and pinch-to-zoom
+• Learning picks — Tehilim, Parsha, Haftarah, Tanya and Daf Yomi — a reader segment each, also on widget, notification and day sheet
+• Translucent reader, right-to-left text, pinch-to-zoom
 • Nikkud and te'amim toggles; Hebrew or English text (Sefaria)
-• Tikkun mode: unvocalized STaM sofer script with authentic Torah-scroll line layout (tikkun.io)
-• Parsha by chapters or by aliyot (today's aliyah open), including double portions
-• Customary Elul Tehillim: three additional daily chapters through Yom Kippur
+• Readings for Rosh Chodesh, Chanukah, fasts, Purim and Yom Tov; the five Megillot on their days
+• Tikkun mode: unvocalized STaM script with Torah-scroll line layout (tikkun.io)
+• Parsha by chapters or aliyot (today's aliyah open), incl. double portions
+• Customary Elul Tehillim: three extra daily chapters through Yom Kippur
 • Scroll on into the next or previous chapter
 • Navigation dial to any chapter, parsha, haftarah or Tanya
-• Daf Yomi — today's daf with a tractate and daf navigator
-• Hold a verse or Daf passage for its commentaries: Rashi, Ramban, Tosafot and more
+• Daf Yomi — today's daf, with a tractate and daf navigator
+• Hold a verse or Daf passage for commentaries: Rashi, Ramban, Tosafot and more
 • Talmud: William Davidson Edition (Koren), CC BY-NC
 • Offline downloads of upcoming readings on Wi‑Fi
 
@@ -53,13 +54,13 @@ Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notific
 • While a prayer's time is open, the notification offers it from your siddur (Ashkenaz, Sefard, Edot HaMizrach, Chabad): Birchot HaShachar, Shacharit, Mincha, candle lighting, Havdalah, Arvit, Kriat Shema al HaMita
 
 <b>Display</b>
-• Persistent lockscreen notification — always visible without unlocking
-• Home screen date widget with adjustable background transparency, and a month-calendar widget with its own month navigator (tap a day to open it)
-• Survives Do Not Disturb and Bedtime mode with optional DND bypass permission
-• Save and restore all settings (including personal dates) to a file
+• Persistent lockscreen notification, visible without unlocking
+• Home screen date widget with adjustable transparency, and a month-calendar widget with its own month navigator (tap a day to open it)
+• Survives Do Not Disturb and Bedtime mode with optional DND bypass
+• Save and restore all settings, personal dates included, to a file
 
 <b>Privacy</b>
 • No analytics or tracking
 • Personal dates stay on your device and in your own backup file
 • Location used only once to match the nearest city; stored locally and never transmitted
-• Calendar and zmanim work fully offline; texts come from the Sefaria API and are cached for offline reading
+• Calendar and zmanim work fully offline; texts come from the Sefaria API and are cached for offline use
