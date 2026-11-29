@@ -1,6 +1,8 @@
 package com.hebrewcal.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -69,6 +71,100 @@ class SegmentPortionsTest {
         assertEquals(DafSequence.indicesFor("Meilah 22a")!!.first, p.indices.first)
         assertEquals(DafSequence.indicesFor("Mishnah Kinnim 1:1-4")!!.last, p.indices.last)
         assertEquals(DafSequence.indicesFor("Meilah 22a")!!.last + 1, DafSequence.indicesFor("Mishnah Kinnim 1:1-4")!!.first)
+    }
+
+    // ---- special days (dates checked in SpecialReadingsTest, names asserted here too) ----
+
+    private val sevenAliyot = (1..7).map { "Genesis 41:$it-41:$it" }
+    private val weeklyMiketz = weekly.copy(sefariaRef = "Genesis.41.1-44.17", nameEn = "Miketz", nameHe = "מקץ",
+        aliyot = sevenAliyot)
+
+    @Test fun roshChodeshReplacesTheParshaPortion() {
+        val p = portion(LearningPick.PORTION, advanced = LocalDate.of(2026, 11, 11), weekly = weeklyMiketz) as SegmentPortion.Text
+        assertEquals("parsha", p.mode)
+        assertEquals("Numbers.28.1-15", p.ref); assertEquals("Rosh Chodesh Kislev", p.title)
+        assertEquals(listOf("Numbers 28:1-28:3", "Numbers 28:3-28:5", "Numbers 28:6-28:10", "Numbers 28:11-28:15"), p.aliyot)
+        assertTrue(p.foldAliyot); assertNull(p.openAliyah); assertNull(p.megillah)
+        val alt = p.weeklyAlternative!!
+        assertEquals(weeklyMiketz.sefariaRef, alt.ref); assertEquals("Miketz", alt.title)
+        assertEquals(sevenAliyot, alt.aliyot); assertEquals(3, alt.openAliyah); assertFalse(alt.foldAliyot)
+        val he = portion(LearningPick.PORTION, advanced = LocalDate.of(2026, 11, 11), weekly = weeklyMiketz, hebrew = true) as SegmentPortion.Text
+        assertEquals("ראש חודש כסלו", he.title); assertEquals("מקץ", he.weeklyAlternative!!.title)
+    }
+
+    @Test fun aMultiSpanSpecialReadingPassesItsRefThrough() {
+        val p = portion(LearningPick.PORTION, advanced = LocalDate.of(2026, 12, 10), weekly = weeklyMiketz) as SegmentPortion.Text
+        assertEquals(chanukahLabel(6, false), p.title)                             // 30 Kislev 5787: Rosh Chodesh Tevet in Chanukah
+        assertEquals("Numbers.28.1-15||Numbers.7.42-47", p.ref)
+        assertEquals("Numbers 7:42-7:47", p.aliyot.last())
+    }
+
+    @Test fun aSpecialDayWithoutAWeeklyParshaStillHasItsReading() {
+        val p = portion(LearningPick.PORTION, advanced = LocalDate.of(2026, 11, 11), weekly = null) as SegmentPortion.Text
+        assertEquals("Numbers.28.1-15", p.ref); assertNull(p.weeklyAlternative)
+    }
+
+    @Test fun purimCarriesEsther() {
+        val p = portion(LearningPick.PORTION, advanced = LocalDate.of(2027, 3, 23), weekly = weeklyMiketz) as SegmentPortion.Text
+        assertEquals("Purim", p.title); assertEquals("Exodus.17.8-16", p.ref)
+        assertEquals("Esther", p.megillah!!.ref)
+    }
+
+    @Test fun theEveningBeforePurimIsPurim() {
+        // The caller passes the nightfall-advanced date: the evening of 13 Adar resolves as 14 Adar.
+        val fast = portion(LearningPick.PORTION, advanced = LocalDate.of(2027, 3, 22), weekly = weeklyMiketz) as SegmentPortion.Text
+        assertEquals("Ta'anit Esther", fast.title); assertNull(fast.megillah)
+        val evening = portion(LearningPick.PORTION, advanced = LocalDate.of(2027, 3, 23), weekly = weeklyMiketz) as SegmentPortion.Text
+        assertEquals("Purim", evening.title); assertEquals("Esther", evening.megillah!!.ref)
+    }
+
+    @Test fun shabbatRoshChodeshKeepsTheParshaAndAddsTheMaftir() {
+        val p = portion(LearningPick.PORTION, advanced = LocalDate.of(2027, 1, 9), weekly = weeklyMiketz) as SegmentPortion.Text
+        assertEquals(weeklyMiketz.sefariaRef, p.ref); assertEquals("Miketz", p.title)
+        assertEquals(sevenAliyot + "Numbers 28:9-28:15", p.aliyot)
+        assertEquals("Maftir", AliyotPartitioner.aliyahName(p.aliyot.lastIndex, p.aliyot.size, false))
+        assertEquals(6, p.openAliyah); assertFalse(p.foldAliyot); assertNull(p.weeklyAlternative)
+    }
+
+    @Test fun shabbatRoshChodeshChanukahAddsBothMaftirAliyot() {
+        val p = portion(LearningPick.PORTION, advanced = LocalDate.of(2025, 12, 20), weekly = weeklyMiketz) as SegmentPortion.Text
+        assertEquals(sevenAliyot + listOf("Numbers 28:9-28:15", "Numbers 7:42-7:47"), p.aliyot)
+        assertEquals("Rosh Chodesh", AliyotPartitioner.aliyahName(7, p.aliyot.size, false))
+        assertEquals("Maftir", AliyotPartitioner.aliyahName(8, p.aliyot.size, false))
+    }
+
+    @Test fun shabbatCholHamoedKeepsTheParshaWithItsMegillah() {
+        val p = portion(LearningPick.PORTION, advanced = LocalDate.of(2027, 4, 24), weekly = weeklyMiketz) as SegmentPortion.Text
+        assertEquals(weeklyMiketz.sefariaRef, p.ref); assertEquals(sevenAliyot, p.aliyot)
+        assertEquals("Song of Songs", p.megillah!!.ref)
+    }
+
+    @Test fun anOrdinaryDayIsUnchanged() {
+        val p = portion(LearningPick.PORTION, advanced = LocalDate.of(2026, 12, 1)) as SegmentPortion.Text
+        assertEquals(weekly.sefariaRef, p.ref); assertFalse(p.foldAliyot)
+        assertNull(p.weeklyAlternative); assertNull(p.megillah)
+    }
+
+    @Test fun yomTovHaftarahComesFromTheTable() {
+        val p = portion(LearningPick.HAFTARAH, advanced = LocalDate.of(2027, 4, 22)) as SegmentPortion.Text
+        assertEquals("haftarah", p.mode)
+        assertEquals("Joshua.3.5-7||Joshua.5.2-6.1||Joshua.6.27", p.ref)
+        val r = SpecialReadings.forDate(LocalDate.of(2027, 4, 22), false, Nusach.ASHKENAZ)!!
+        assertEquals("Pesach I", r.nameEn); assertEquals(r.haftarah!!.labelEn, p.title)
+        assertEquals("Joshua.3.5-7||Joshua.5.2-6.1||Joshua.6.27",
+            (portion(LearningPick.HAFTARAH, advanced = LocalDate.of(2027, 4, 22), weekly = null) as SegmentPortion.Text).ref)
+    }
+
+    @Test fun israelAndNusachReachTheTable() {
+        // Pesach II: Yom Tov in the Diaspora, Chol HaMoed (no haftarah) in Israel.
+        val day2 = LocalDate.of(2027, 4, 23)
+        val di = SegmentPortions.portion(LearningPick.PORTION, day2, 16, 30, weeklyMiketz, null, null, "", false, israel = false) as SegmentPortion.Text
+        val il = SegmentPortions.portion(LearningPick.PORTION, day2, 16, 30, weeklyMiketz, null, null, "", false, israel = true) as SegmentPortion.Text
+        assertEquals("Pesach II", di.title); assertEquals("Chol HaMoed Pesach Day 1", il.title)
+        fun haftarah(nusach: Nusach) = (SegmentPortions.portion(LearningPick.HAFTARAH, LocalDate.of(2025, 6, 3), 7, 30,
+            weekly, null, null, "", false, nusach = nusach) as SegmentPortion.Text).ref
+        assertEquals("Habakkuk.2.20-3.19", haftarah(Nusach.EDOT_HAMIZRACH))       // Shavuot II 5785
+        assertEquals("Habakkuk.3.1-19", haftarah(Nusach.ASHKENAZ))
     }
 
     @Test fun noDafItemGivesUnavailable() {

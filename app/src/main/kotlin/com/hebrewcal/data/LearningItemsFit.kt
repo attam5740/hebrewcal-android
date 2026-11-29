@@ -7,14 +7,15 @@ data class LearningItem(val pick: LearningPick, val reference: PillSpec?)
 object LearningItems {
     /**
      * The reference shown next to [pick]'s glyph for today's [portion]: Portion is the parsha plus the
-     * aliyah that opens today; every other pick shows its portion title. Null when there is nothing today.
+     * aliyah that opens today (a special reading, [SegmentPortion.Text.foldAliyot], shows only its name);
+     * every other pick shows its portion title. Null when there is nothing today.
      */
     fun referenceFor(pick: LearningPick, portion: SegmentPortion, hebrew: Boolean): PillSpec? = when (portion) {
         SegmentPortion.Unavailable -> null
         is SegmentPortion.Daf -> PillSpec(portion.title, null)
         is SegmentPortion.Text -> {
             val aliyah = portion.openAliyah
-            if (pick == LearningPick.PORTION && aliyah != null)
+            if (pick == LearningPick.PORTION && aliyah != null && !portion.foldAliyot)
                 PillSpec(portion.title + PillLabelFit.SEPARATOR + AliyotPartitioner.aliyahName(aliyah, 7, hebrew), null)
             else PillSpec(portion.title, null)
         }

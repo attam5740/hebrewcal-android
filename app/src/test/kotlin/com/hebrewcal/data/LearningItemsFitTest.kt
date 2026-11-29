@@ -89,4 +89,9 @@ class LearningItemsFitTest {
         assertNull(LearningItems.referenceFor(LearningPick.DAF, SegmentPortion.Unavailable, false))
         assertEquals("Berakhot 2a", LearningItems.referenceFor(LearningPick.DAF, SegmentPortion.Daf(1..1, "Berakhot 2a"), false)?.full)
     }
+
+    @Test fun aSpecialReadingPillHasNoAliyahSuffix() {
+        val p = SegmentPortion.Text("parsha", "Exodus.17.8-16", "Purim", foldAliyot = true)
+        assertEquals("Purim", LearningItems.referenceFor(LearningPick.PORTION, p, hebrew = false)!!.full)
+    }
 }

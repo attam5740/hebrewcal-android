@@ -4,7 +4,10 @@ import java.time.LocalDate
 
 /** What one learning segment shows today. */
 sealed interface SegmentPortion {
-    /** A Sefaria text for a text reader [mode]; [openAliyah] (0 = Rishon .. 6 = Shevi'i) opens that aliyah. */
+    /**
+     * A Sefaria text for a text reader [mode]; [openAliyah] (0 = Rishon .. 6 = Shevi'i) opens that aliyah.
+     * A multi-span [ref] joins its spans with [Tefillot.REF_SEPARATOR].
+     */
     data class Text(
         val mode: String,
         val ref: String,
@@ -12,7 +15,13 @@ sealed interface SegmentPortion {
         val aliyot: List<String> = emptyList(),
         val openAliyah: Int? = null,
         val elulRef: String = "",
-        val trimLast: Boolean = false
+        val trimLast: Boolean = false,
+        /** A special day: the weekly parsha this reading stands in for (null when there is none). */
+        val weeklyAlternative: Text? = null,
+        /** The day's Megillah (Purim, Tisha B'Av, a Shabbat of Pesach or Sukkot, Shavuot), if any. */
+        val megillah: SpecialReading? = null,
+        /** Partition by aliyot with the first open (special readings); [openAliyah] stays null. */
+        val foldAliyot: Boolean = false
     ) : SegmentPortion
 
     /** Nothing to show (no data for the day, or none fetched). */
@@ -26,22 +35,30 @@ sealed interface SegmentPortion {
 object SegmentPortions {
     fun portion(
         pick: LearningPick, advanced: LocalDate, hebrewDay: Int, daysInMonth: Int,
-        weekly: ParshaRef?, daily: ParshaRef?, tomorrow: ParshaRef?, elulRef: String, hebrew: Boolean
+        weekly: ParshaRef?, daily: ParshaRef?, tomorrow: ParshaRef?, elulRef: String, hebrew: Boolean,
+        israel: Boolean = false, nusach: Nusach = Nusach.ASHKENAZ
     ): SegmentPortion = when (pick) {
         LearningPick.TEHILIM -> {
             val p = TehillimSchedule.portionFor(hebrewDay, daysInMonth)
             SegmentPortion.Text("tehillim", p.sefariaRef, ReaderButtons.tehillimLabel(p, hebrew), elulRef = elulRef)
         }
-        LearningPick.PORTION ->
-            if (weekly == null || weekly.sefariaRef.isBlank()) SegmentPortion.Unavailable
+        LearningPick.PORTION -> {
+            val weeklyText = if (weekly == null || weekly.sefariaRef.isBlank()) null
             else SegmentPortion.Text(
                 "parsha", weekly.sefariaRef, if (hebrew) weekly.nameHe else weekly.nameEn,
                 aliyot = weekly.aliyot, openAliyah = advanced.dayOfWeek.value % 7
             )
+            SpecialReadings.forDate(advanced, israel, nusach)?.let { specialPortion(it, weeklyText, hebrew) }
+                ?: weeklyText ?: SegmentPortion.Unavailable
+        }
         LearningPick.HAFTARAH -> {
+            val s = SpecialReadings.forDate(advanced, israel, nusach)?.haftarah
             val h = weekly?.haftarot?.firstOrNull()
-            if (h == null) SegmentPortion.Unavailable
-            else SegmentPortion.Text("haftarah", h.dottedRef, if (hebrew) h.nameHe else h.nameEn)
+            when {
+                s != null -> SegmentPortion.Text("haftarah", s.ref, if (hebrew) s.labelHe else s.labelEn)
+                h == null -> SegmentPortion.Unavailable
+                else -> SegmentPortion.Text("haftarah", h.dottedRef, if (hebrew) h.nameHe else h.nameEn)
+            }
         }
         LearningPick.TANYA -> {
             val leg = daily?.let { ChitasSchedule.tanyaLegRef(it, tomorrow) }
@@ -59,6 +76,40 @@ object SegmentPortions {
                 ranges.minOf { it.first }..ranges.maxOf { it.last },
                 items.joinToString(" · ") { if (hebrew) it.nameHe else it.nameEn }
             )
+        }
+    }
+
+    /**
+     * The Portion pick on a special day: the day's own reading (with the weekly parsha as its alternative),
+     * else on Shabbat the weekly parsha with the day's maftir aliyot appended; either carries the Megillah.
+     * Null when the day changes nothing.
+     */
+    private fun specialPortion(day: DayReadings, weekly: SegmentPortion.Text?, hebrew: Boolean): SegmentPortion.Text? {
+        val torah = day.torah
+        val maftir = day.maftir
+        return when {
+            torah != null -> SegmentPortion.Text(
+                "parsha", torah.ref, if (hebrew) day.nameHe else day.nameEn, aliyot = torah.aliyot,
+                weeklyAlternative = weekly, megillah = day.megillah, foldAliyot = true
+            )
+            weekly == null -> null
+            maftir != null -> weekly.copy(aliyot = weekly.aliyot + maftirAliyot(maftir), megillah = day.megillah)
+            day.megillah != null -> weekly.copy(megillah = day.megillah)
+            else -> null
+        }
+    }
+
+    private val DOTTED_SPAN = Regex("""(.+)\.(\d+)\.(\d+)(?:-(?:(\d+)\.)?(\d+))?""")
+
+    /**
+     * The maftir's aliyot in the feed's form; a single-span maftir the table lists without aliyot becomes
+     * one aliyah from its dotted ref ("Numbers.28.9-15" -> "Numbers 28:9-28:15").
+     */
+    private fun maftirAliyot(maftir: SpecialReading): List<String> = maftir.aliyot.ifEmpty {
+        maftir.ref.split(Tefillot.REF_SEPARATOR).mapNotNull { span ->
+            val m = DOTTED_SPAN.matchEntire(span) ?: return@mapNotNull null
+            val (book, c, v, c2, v2) = m.destructured
+            "$book $c:$v-${c2.ifEmpty { c }}:${v2.ifEmpty { v }}"
         }
     }
 
