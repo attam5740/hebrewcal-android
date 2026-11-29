@@ -4,11 +4,11 @@ All notable changes to Hebrew Calendar are listed here, newest first.
 Version codes match `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`,
 which is what F-Droid shows.
 
-## Unreleased
+## 1.26 (version code 33)
 
 ### Added
 - **Five learning picks**: Tehilim, Parsha, Haftarah, Tanya and Daf Yomi. Choose which ones you
-  follow in the reader's settings row (⚙), and the widget, notification, day sheet and offline
+  follow in Settings or in the reader's settings row (⚙), and the widget, notification, day sheet and offline
   downloads all follow your choice.
 - **Daf Yomi**: today's daf in a reader of its own, with the text from Sefaria and a navigator
   for tractate and daf. Talmud text: William Davidson Edition (Koren), CC BY-NC, via Sefaria.
@@ -29,10 +29,29 @@ which is what F-Droid shows.
   and one alert sounds when the reminder period starts. Personal dates are kept in the settings
   backup file.
 - **Chanukah candle count**: "Chanukah 🕯️3" / "חנוכה 🕯️3" on each of the eight days.
+- **Commentaries on a long-press**: press and hold a verse of Tehilim, the Parsha or the Haftarah,
+  or a passage of the Daf, to see its commentaries from Sefaria (Rashi, Ramban, Ibn Ezra, Radak,
+  Tosafot, Steinsaltz and many more). The classic ones open first; tap any other name to load it.
+  Tanya has none on Sefaria.
+- **Havdalah from the times**: the Havdalah line in the day sheet, and on the widget while it is
+  shown, opens the Havdalah text, like the notification's Havdalah button.
 
 ### Changed
 - **Chitas is now part of the picks**: Tehilim, Parsha and Tanya replace the separate Chitas
   button and its three-part toggle. Existing Chitas users are moved to Tehilim + Parsha + Tanya.
+- **Scrolling on** works in every reader again, including the **Haftarah**, which now continues
+  into the neighbouring books of the Prophets. Loading the previous chapter at the top takes a
+  longer pull than the next one at the bottom, so it does not fire by accident.
+- **Reader segment bar**: when the labels do not fit beside the glyphs they move under them in
+  small text instead of disappearing.
+- **Widget learning glyphs** are larger.
+
+### Fixed
+- The Edot HaMizrach Havdalah no longer repeats its title as a grey line under the heading.
+- The date and month widgets follow a settings change right away (learning picks, personal dates,
+  language); before, a change made soon after another could leave them stale until nightfall.
+- The Daf Yomi and Haftarah glyphs are the same size as the others on the widget and notification,
+  and the Tanya flame sits closer to its menorah.
 
 ## 1.25 (version code 32)
 

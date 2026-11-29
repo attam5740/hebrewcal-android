@@ -17,7 +17,7 @@ Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notific
 
 <b>Shabbat &amp; Yom Tov</b>
 • Candle-lighting time with a live countdown on Friday and Erev Yom Tov
-• Havdalah time by your chosen opinion: 8.5°, 42 minutes, 50 minutes, or 72 minutes (Rabbeinu Tam)
+• Havdalah time by your chosen opinion: 8.5°, 42, 50 or 72 minutes (Rabbeinu Tam); tap it for the text
 • Shabbat Shalom banner on the lockscreen during Shabbat and Yom Tov
 
 <b>Sun, moon &amp; direction</b>
@@ -27,19 +27,20 @@ Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notific
 
 <b>Zmanim (Prayer Times)</b>
 • Halachic times calculated by KosherJava — Alot HaShachar, HaNetz, Sof Zman Shema (GRA &amp; MGA), Chatzot, Mincha, Shkiah, Tzet HaKochavim, and more
-• City chosen from a built-in database of hundreds of Jewish communities
+• City from a built-in list of hundreds of Jewish communities
 • 12-hour or 24-hour time format
 
 <b>Torah &amp; Tehillim Reader</b>
-• Learning picks — Tehilim, Parsha, Haftarah, Tanya and Daf Yomi — shown on the widget, notification and day sheet
-• Translucent reader overlay with right-to-left flowing text and pinch-to-zoom
+• Learning picks — Tehilim, Parsha, Haftarah, Tanya and Daf Yomi — one reader segment each, also on the widget, notification and day sheet
+• Translucent reader with right-to-left text and pinch-to-zoom
 • Nikkud and te'amim toggles; Hebrew or English text (Sefaria)
 • Tikkun mode: unvocalized STaM sofer script with authentic Torah-scroll line layout (tikkun.io)
-• Parsha shown by chapters or by aliyot, including double portions
+• Parsha by chapters or by aliyot (today's aliyah open), including double portions
 • Customary Elul Tehillim: three additional daily chapters through Yom Kippur
-• Continuous scrolling into the next or previous chapter
-• Navigation dial to jump to any chapter or parsha, including haftarah and Tanya
-• Daf Yomi — today's daf with a tractate and daf navigator; aliyot fold up with today's open
+• Scroll on into the next or previous chapter
+• Navigation dial to any chapter, parsha, haftarah or Tanya
+• Daf Yomi — today's daf with a tractate and daf navigator
+• Hold a verse or Daf passage for its commentaries: Rashi, Ramban, Tosafot and more
 • Talmud: William Davidson Edition (Koren), CC BY-NC
 • Offline downloads of upcoming readings on Wi‑Fi
 
@@ -61,4 +62,4 @@ Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notific
 • No analytics or tracking
 • Personal dates stay on your device and in your own backup file
 • Location used only once to match the nearest city; stored locally and never transmitted
-• Calendar and zmanim work fully offline; the text reader fetches from the Sefaria API and caches locally for offline rereading
+• Calendar and zmanim work fully offline; texts come from the Sefaria API and are cached for offline reading
