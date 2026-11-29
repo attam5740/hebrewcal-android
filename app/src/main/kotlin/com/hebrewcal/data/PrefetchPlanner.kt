@@ -44,6 +44,6 @@ object PrefetchPlanner {
         (0 until days).flatMap { offset ->
             val day = SpecialReadings.forDate(start.plusDays(offset.toLong()), israel, nusach) ?: return@flatMap emptyList()
             listOfNotNull(day.torah, day.maftir, day.haftarah).flatMap { it.ref.split(Tefillot.REF_SEPARATOR) } +
-                listOfNotNull(day.megillah?.let { com.hebrewcal.ui.reader.ReaderLinks.megillahRef(it.ref) })
+                listOfNotNull(day.megillah?.let { SpecialReadings.megillahRef(it.ref) })
         }.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 }

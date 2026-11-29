@@ -443,4 +443,12 @@ class SpecialReadingsTest {
         }
         assertTrue(checked > 1000)
     }
+
+    @Test fun aMegillahOpensAsTheWholeBook() {
+        assertEquals("Esther.1-10", SpecialReadings.megillahRef("Esther"))
+        assertEquals("Song of Songs.1-8", SpecialReadings.megillahRef("Song of Songs"))
+        assertEquals("Ruth.1-4", SpecialReadings.megillahRef("Ruth"))
+        assertEquals("Lamentations.1-5", SpecialReadings.megillahRef("Lamentations"))
+        assertEquals("Ecclesiastes.1-12", SpecialReadings.megillahRef("Ecclesiastes"))
+    }
 }

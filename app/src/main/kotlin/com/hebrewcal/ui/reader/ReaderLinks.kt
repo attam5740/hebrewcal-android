@@ -13,12 +13,4 @@ object ReaderLinks {
         state.megillah?.let { add((if (hebrew) it.labelHe else it.labelEn) to ReaderLink.MEGILLAH) }
         state.specialReturn?.let { add((if (hebrew) "קריאת היום: " else "Today's reading: ") + it.title to ReaderLink.RETURN) }
     }
-
-    /** Chapters of each Megillah: a bare book ref would fetch only its first chapter. */
-    private val MEGILLAH_CHAPTERS = mapOf(
-        "Esther" to 10, "Song of Songs" to 8, "Ruth" to 4, "Lamentations" to 5, "Ecclesiastes" to 12
-    )
-
-    /** The whole book [book] as one ref ("Esther" -> "Esther.1-10"); any other ref unchanged. */
-    fun megillahRef(book: String): String = MEGILLAH_CHAPTERS[book]?.let { "$book.1-$it" } ?: book
 }

@@ -55,7 +55,7 @@ import java.util.Date
 import com.hebrewcal.data.ReaderButtons
 import com.hebrewcal.data.ShabbatTimes
 import com.hebrewcal.data.UserPreferences
-import com.hebrewcal.ui.reader.ReaderLinks
+import com.hebrewcal.data.SpecialReadings
 import com.hebrewcal.ui.reader.TextReaderActivity
 
 /**
@@ -210,7 +210,33 @@ fun DaySheet(
                 val dayParsha = d.parsha
                 // Parsha and Haftarah share one fetch, so its loading / offline line is shown once.
                 var parshaStatusShown = false
-                SegmentPortions.daySheetRows(prefs.orderedPicks(), isToday).forEach { pick ->
+                val rows = SegmentPortions.daySheetRows(prefs.orderedPicks(), isToday)
+                // The day's own reading and Megillah are not picks: shown whatever the picks, where the
+                // Parsha row is (or would be). With Parsha listed they open through its learning reader
+                // (which brings the links); otherwise the text opens directly.
+                val special = d.special
+                @Composable
+                fun SpecialRows() {
+                    if (special == null) return
+                    if (SegmentPortions.hasTodaysReading(special)) {
+                        val name = if (hebrew) special.nameHe else special.nameEn
+                        LinkRow(if (hebrew) "קריאת היום" else "Today's reading", name) {
+                            if (LearningPick.PORTION in rows) openLearning(LearningPick.PORTION)
+                            else (special.torah ?: special.maftir)?.let { r ->
+                                onOpen(reader("parsha", r.ref, name, false, aliyot = r.aliyot))
+                            }
+                        }
+                    }
+                    special.megillah?.let { m ->
+                        val title = if (hebrew) m.labelHe else m.labelEn
+                        LinkRow(if (hebrew) "מגילה" else "Megillah", title) {
+                            onOpen(reader("parsha", SpecialReadings.megillahRef(m.ref), title, false))
+                        }
+                    }
+                }
+                val specialAt = SegmentPortions.daySheetSpecialIndex(rows)
+                rows.forEachIndexed { index, pick ->
+                    if (index == specialAt) SpecialRows()
                     val rowLabel = when (pick) {
                         LearningPick.TEHILIM -> if (hebrew) "תהילים יומי" else "Daily Tehillim"
                         LearningPick.PORTION -> if (hebrew) "פרשה" else "Parsha"
@@ -218,12 +244,6 @@ fun DaySheet(
                         LearningPick.TANYA -> if (hebrew) "תניא" else "Tanya"
                         LearningPick.DAF -> if (hebrew) "דף יומי" else "Daf Yomi"
                     }
-                    // A special day's own reading (local, so shown even while the parsha loads), above the Parsha row.
-                    val special = d.special
-                    if (pick == LearningPick.PORTION && special?.torah != null)
-                        LinkRow(if (hebrew) "קריאת היום" else "Today's reading", if (hebrew) special.nameHe else special.nameEn) {
-                            openLearning(pick)
-                        }
                     when (pick) {
                         LearningPick.TEHILIM ->
                             LinkRow(rowLabel, ReaderButtons.tehillimLabel(d.tehillim, hebrew)) { openLearning(pick) }
@@ -244,15 +264,8 @@ fun DaySheet(
                         }
                         LearningPick.TANYA, LearningPick.DAF -> LinkRow(rowLabel, "") { openLearning(pick) }
                     }
-                    // The day's Megillah, opened whole as the reader's Megillah link opens it (same ref, same cache).
-                    val megillah = special?.megillah
-                    if (pick == LearningPick.PORTION && megillah != null) {
-                        val title = if (hebrew) megillah.labelHe else megillah.labelEn
-                        LinkRow(if (hebrew) "מגילה" else "Megillah", title) {
-                            onOpen(reader("parsha", ReaderLinks.megillahRef(megillah.ref), title, false))
-                        }
-                    }
                 }
+                if (specialAt == rows.size) SpecialRows()
                 HorizontalDivider(
                     Modifier.padding(vertical = 10.dp),
                     thickness = 0.5.dp, color = Color.White.copy(alpha = 0.15f)

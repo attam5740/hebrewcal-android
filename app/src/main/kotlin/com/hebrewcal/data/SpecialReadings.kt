@@ -41,6 +41,14 @@ object SpecialReadings {
     private val TENS = listOf("", "י", "כ", "ל", "מ", "נ", "ס", "ע", "פ", "צ")
     private val ONES = listOf("", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט")
 
+    /** Chapters of each Megillah: a bare book ref would fetch only its first chapter. */
+    private val MEGILLAH_CHAPTERS = mapOf(
+        "Esther" to 10, "Song of Songs" to 8, "Ruth" to 4, "Lamentations" to 5, "Ecclesiastes" to 12
+    )
+
+    /** The whole book [book] as one ref ("Esther" -> "Esther.1-10"), as the reader opens it; any other ref unchanged. */
+    fun megillahRef(book: String): String = MEGILLAH_CHAPTERS[book]?.let { "$book.1-$it" } ?: book
+
     fun forDate(date: LocalDate, israel: Boolean, nusach: Nusach): DayReadings? =
         forDay(JewishCalendar(date).apply { inIsrael = israel }, nusach)
 

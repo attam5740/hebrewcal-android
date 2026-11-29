@@ -195,4 +195,24 @@ class SegmentPortionsTest {
         assertEquals(LearningPick.entries, SegmentPortions.daySheetRows(listOf(LearningPick.DAF), isToday = false))
         assertEquals(listOf(LearningPick.DAF), SegmentPortions.daySheetRows(listOf(LearningPick.DAF), isToday = true))
     }
+
+    @Test fun aShabbatWithOnlyAMaftirStillHasTodaysReading() {
+        val shabbatChanukah = SpecialReadings.forDate(LocalDate.of(2026, 12, 12), israel = false, nusach = Nusach.ASHKENAZ)
+        assertNull(shabbatChanukah?.torah)
+        assertTrue(SegmentPortions.hasTodaysReading(shabbatChanukah))
+        assertTrue(SegmentPortions.hasTodaysReading(SpecialReadings.forDate(LocalDate.of(2026, 12, 10), false, Nusach.ASHKENAZ)))
+        assertFalse(SegmentPortions.hasTodaysReading(SpecialReadings.forDate(LocalDate.of(2026, 11, 3), false, Nusach.ASHKENAZ)))
+        assertFalse(SegmentPortions.hasTodaysReading(null))
+    }
+
+    @Test fun theSpecialRowsSitWhereTheParshaRowIsOrWouldBe() {
+        val P = LearningPick.PORTION
+        assertEquals(1, SegmentPortions.daySheetSpecialIndex(LearningPick.entries))
+        assertEquals(2, SegmentPortions.daySheetSpecialIndex(listOf(LearningPick.DAF, LearningPick.TEHILIM, P)))
+        // Parsha not picked: just before the first pick that follows it in the default order.
+        assertEquals(1, SegmentPortions.daySheetSpecialIndex(listOf(LearningPick.TEHILIM, LearningPick.TANYA)))
+        assertEquals(0, SegmentPortions.daySheetSpecialIndex(listOf(LearningPick.DAF)))
+        assertEquals(1, SegmentPortions.daySheetSpecialIndex(listOf(LearningPick.TEHILIM)))
+        assertEquals(0, SegmentPortions.daySheetSpecialIndex(emptyList()))
+    }
 }

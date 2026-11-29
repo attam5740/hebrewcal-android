@@ -42,12 +42,4 @@ class ReaderLinksTest {
         )
         assertEquals(listOf("קריאת היום: ראש חודש"), ReaderLinks.rows(back, true).map { it.first })
     }
-
-    @Test fun aMegillahOpensAsTheWholeBook() {
-        assertEquals("Esther.1-10", ReaderLinks.megillahRef("Esther"))
-        assertEquals("Song of Songs.1-8", ReaderLinks.megillahRef("Song of Songs"))
-        assertEquals("Ruth.1-4", ReaderLinks.megillahRef("Ruth"))
-        assertEquals("Lamentations.1-5", ReaderLinks.megillahRef("Lamentations"))
-        assertEquals("Ecclesiastes.1-12", ReaderLinks.megillahRef("Ecclesiastes"))
-    }
 }

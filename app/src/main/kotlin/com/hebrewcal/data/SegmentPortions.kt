@@ -105,6 +105,18 @@ object SegmentPortions {
     fun daySheetRows(picks: List<LearningPick>, isToday: Boolean): List<LearningPick> =
         if (isToday) picks else LearningPick.entries
 
+    /** Whether the day sheet offers "Today's reading": the day's own Torah reading, or a Shabbat's maftir. */
+    fun hasTodaysReading(day: DayReadings?): Boolean = day?.torah != null || day?.maftir != null
+
+    /**
+     * Where the day sheet's special rows (Today's reading, Megillah) go among its learning [rows]: just
+     * above the Parsha row, or where it would be (before the first row that follows it in the default order).
+     */
+    fun daySheetSpecialIndex(rows: List<LearningPick>): Int =
+        rows.indexOf(LearningPick.PORTION).takeIf { it >= 0 }
+            ?: rows.indexOfFirst { it.ordinal > LearningPick.PORTION.ordinal }.takeIf { it >= 0 }
+            ?: rows.size
+
     /**
      * One fetched Daf section as exactly one chapter numbered [index], its verses renumbered 1..k
      * (nested responses are flattened). Null when the response has no text.

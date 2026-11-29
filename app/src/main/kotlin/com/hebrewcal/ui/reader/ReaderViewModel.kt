@@ -20,6 +20,7 @@ import com.hebrewcal.data.SefariaText
 import com.hebrewcal.data.SegmentPortion
 import com.hebrewcal.data.SegmentPortions
 import com.hebrewcal.data.SpecialReading
+import com.hebrewcal.data.SpecialReadings
 import com.hebrewcal.data.Tefillot
 import com.hebrewcal.data.TikkunLayout
 import com.hebrewcal.data.TikkunLayoutRepository
@@ -612,7 +613,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     /** The day's Megillah, the whole book in one window. */
     fun openMegillah() {
         val m = _state.value.megillah ?: return
-        navigateTo("parsha", ReaderLinks.megillahRef(m.ref), if (hebrewTitles) m.labelHe else m.labelEn,
+        navigateTo("parsha", SpecialReadings.megillahRef(m.ref), if (hebrewTitles) m.labelHe else m.labelEn,
             specialReturn = shownSpecial())
     }
 
