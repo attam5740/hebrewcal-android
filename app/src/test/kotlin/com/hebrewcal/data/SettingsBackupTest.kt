@@ -78,4 +78,19 @@ class SettingsBackupTest {
         assertEquals("a1@5787", restored["personal_silenced"])
         assertEquals("a1@5787,b2@5787", restored["personal_alerted"])
     }
+
+    @Test
+    fun shulTimesSurviveSaveAndRestore() {
+        val lines = listOf(
+            ShulLine("m", "מנחה", ShulDay.EVE, anchor = Anchor.SUNSET, minutes = -10),
+            ShulLine("s", "Shacharit \"early\"", ShulDay.DAY, time = "09:00")
+        )
+        val encoded = ShulTimes.encode(lines)
+        val restored = SettingsBackup.restoredValues(
+            emptyMap(),
+            SettingsBackup.fromJson(SettingsBackup.toJson(mapOf<String, Any>("shul_times" to encoded)))
+        )
+        assertEquals(encoded, restored["shul_times"])
+        assertEquals(lines, ShulTimes.decode(restored["shul_times"] as String))
+    }
 }

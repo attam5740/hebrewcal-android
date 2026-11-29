@@ -1,0 +1,63 @@
+package com.hebrewcal.data
+
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.Date
+import java.util.TimeZone
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+/** Which day of Shabbat a [ShulLine] falls on: Friday evening or Shabbat day. */
+@Serializable
+enum class ShulDay { EVE, DAY }
+
+/** The zman a rule-based [ShulLine] counts from. */
+@Serializable
+enum class Anchor { SUNSET, CANDLE_LIGHTING, HAVDALAH, SUNRISE }
+
+/** One line of the shul's schedule: either a fixed [time] or [minutes] from an [anchor]. */
+@Serializable
+data class ShulLine(
+    /** A UUID. */
+    val id: String,
+    val label: String,
+    val day: ShulDay,
+    /** A fixed clock time, `"HH:mm"`. */
+    val time: String? = null,
+    val anchor: Anchor? = null,
+    /** Offset from [anchor]; negative means before it. */
+    val minutes: Int = 0
+)
+
+/** Storage format for the schedule (one JSON array in a single preference string) and its resolution to times. */
+object ShulTimes {
+    private val format = Json { ignoreUnknownKeys = true }
+    private val serializer = ListSerializer(ShulLine.serializer())
+
+    fun encode(lines: List<ShulLine>): String = format.encodeToString(serializer, lines)
+
+    /** The lines in [stored], or an empty list if it is missing or unreadable. */
+    fun decode(stored: String?): List<ShulLine> {
+        if (stored.isNullOrBlank()) return emptyList()
+        return runCatching { format.decodeFromString(serializer, stored) }.getOrDefault(emptyList())
+    }
+
+    /** The zmanim of one day that rules can count from. */
+    data class DayTimes(val sunset: Date?, val candleLighting: Date?, val havdalah: Date?, val sunrise: Date?)
+
+    /** The clock time of a line on its day, or null when its anchor has no time that day. */
+    fun resolve(line: ShulLine, times: DayTimes, zone: TimeZone, date: LocalDate): Date? {
+        line.time?.let { text ->
+            val clock = runCatching { LocalTime.parse(text) }.getOrNull() ?: return null
+            return Date.from(date.atTime(clock).atZone(zone.toZoneId()).toInstant())
+        }
+        val base = when (line.anchor ?: return null) {
+            Anchor.SUNSET -> times.sunset
+            Anchor.CANDLE_LIGHTING -> times.candleLighting
+            Anchor.HAVDALAH -> times.havdalah
+            Anchor.SUNRISE -> times.sunrise
+        } ?: return null
+        return Date(base.time + line.minutes * 60_000L)
+    }
+}

@@ -53,7 +53,9 @@ data class UserPreferences(
     /** `"<id>@<hebrewYear>"` occurrences whose reminders the user silenced. */
     val silenced: Set<String> = emptySet(),
     /** `"<id>@<hebrewYear>"` occurrences already alerted. */
-    val alerted: Set<String> = emptySet()
+    val alerted: Set<String> = emptySet(),
+    /** The user's shul schedule for the Shabbat card. */
+    val shulTimes: List<ShulLine> = emptyList()
 ) {
     /** The chosen picks in pick order (Tehilim, Portion, Haftarah, Tanya, Daf). */
     fun orderedPicks(): List<LearningPick> = LearningPick.values().filter { it in learningPicks }
@@ -213,6 +215,7 @@ object PreferenceKeys {
     val PERSONAL_DATES = stringPreferencesKey("personal_dates")
     val PERSONAL_SILENCED = stringPreferencesKey("personal_silenced")
     val PERSONAL_ALERTED = stringPreferencesKey("personal_alerted")
+    val SHUL_TIMES = stringPreferencesKey("shul_times")
 }
 
 /** The enum constant named [name], or [default] if it is missing or unknown (e.g. a garbled backup). */
@@ -263,7 +266,8 @@ class UserPreferencesRepository(private val context: Context) {
             prayerButtons = PrayerButton.ALL_KEYS - (prefs[PreferenceKeys.PRAYER_BUTTONS_OFF] ?: emptySet()),
             personalDates = PersonalDates.decode(prefs[PreferenceKeys.PERSONAL_DATES]),
             silenced = decodeOccurrenceKeys(prefs[PreferenceKeys.PERSONAL_SILENCED]),
-            alerted = decodeOccurrenceKeys(prefs[PreferenceKeys.PERSONAL_ALERTED])
+            alerted = decodeOccurrenceKeys(prefs[PreferenceKeys.PERSONAL_ALERTED]),
+            shulTimes = ShulTimes.decode(prefs[PreferenceKeys.SHUL_TIMES])
         )
     }
 
@@ -444,6 +448,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun updateNusach(nusach: Nusach) {
         context.dataStore.edit { it[PreferenceKeys.NUSACH] = nusach.name }
+    }
+
+    suspend fun updateShulTimes(lines: List<ShulLine>) {
+        context.dataStore.edit { it[PreferenceKeys.SHUL_TIMES] = ShulTimes.encode(lines) }
     }
 
     /** All settings as a [SettingsBackup] JSON document. */
