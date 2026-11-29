@@ -269,7 +269,8 @@ class CalendarNotificationService : Service() {
                     LockscreenNotificationBuilder.PrayerAction(
                         key = w.button.key, label = "$icon $title", title = title,
                         ref = Tefillot.refsFor(w.button, prefs.nusach, w.candleKind, w.serviceDay, w.kiddushKind).joinToString(Tefillot.REF_SEPARATOR),
-                        requestCode = LockscreenNotificationBuilder.PRAYER_ACTION_REQUEST_CODE_BASE + w.button.ordinal
+                        requestCode = LockscreenNotificationBuilder.PRAYER_ACTION_REQUEST_CODE_BASE + w.button.ordinal,
+                        note = TableTexts.noteForPrayer(w.button, w.kiddushKind, prefs.nusach, hebrewUi)
                     )
                 }
 

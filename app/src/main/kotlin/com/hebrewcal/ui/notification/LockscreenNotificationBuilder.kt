@@ -143,7 +143,11 @@ object LockscreenNotificationBuilder {
     }
 
     /** A time-limited prayer shortcut shown as a standard notification action. */
-    data class PrayerAction(val key: String, val label: String, val title: String, val ref: String, val requestCode: Int)
+    data class PrayerAction(
+        val key: String, val label: String, val title: String, val ref: String, val requestCode: Int,
+        /** The reader's grey note (a text shown from another nusach); null for none. */
+        val note: String? = null
+    )
 
     fun createNotificationChannel(context: Context) {
         val channel = NotificationChannel(
@@ -441,6 +445,7 @@ object LockscreenNotificationBuilder {
                 putExtra(TextReaderActivity.EXTRA_LANG, languageName)
                 putExtra(TextReaderActivity.EXTRA_NIKKUD, true)
                 putExtra(TextReaderActivity.EXTRA_TEAMIM, false)
+                p.note?.let { putExtra(TextReaderActivity.EXTRA_NOTE, it) }
                 data = android.net.Uri.parse("hebrewcal://reader/prayer/${p.key}")
             }
             val pi = PendingIntent.getActivity(
