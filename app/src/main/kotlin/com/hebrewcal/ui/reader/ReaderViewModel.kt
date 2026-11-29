@@ -18,6 +18,8 @@ import com.hebrewcal.data.SefariaRepository
 import com.hebrewcal.data.SefariaText
 import com.hebrewcal.data.SegmentPortion
 import com.hebrewcal.data.SegmentPortions
+import com.hebrewcal.data.SpecialReading
+import com.hebrewcal.data.Tefillot
 import com.hebrewcal.data.TikkunLayout
 import com.hebrewcal.data.TikkunLayoutRepository
 import com.hebrewcal.data.TorahNavigation
@@ -83,7 +85,15 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
          * restored or grows. The UI keys each segment's saved scroll position by it, so a fresh
          * load never opens at the place an earlier content of that segment was left.
          */
-        val contentId: Long = 0
+        val contentId: Long = 0,
+        /** A special day's reading: the weekly parsha it stands in for, offered as a link. */
+        val weeklyAlternative: SegmentPortion.Text? = null,
+        /** The day's Megillah, offered as a link. */
+        val megillah: SpecialReading? = null,
+        /** Partition by aliyot with only the first open (a special day's reading). */
+        val foldAliyot: Boolean = false,
+        /** A text opened from a special day's links: the day's reading, offered as the way back. */
+        val specialReturn: SegmentPortion.Text? = null
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -347,15 +357,22 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 is SegmentPortion.Daf -> loadDaf(portion.indices, portion.title)
                 is SegmentPortion.Text -> {
-                    load(portion.mode, portion.ref, portion.title, diasporaPref, portion.elulRef, portion.aliyot,
-                        trimLast = portion.trimLast, fallbackRef = if (pick == LearningPick.TANYA) daily?.tanyaRef.orEmpty() else "",
-                        openAliyah = portion.openAliyah)
+                    // A special day's reading (or a parsha carrying the day's Megillah) brings its links along.
+                    val special = portion.takeIf { it.weeklyAlternative != null || it.megillah != null || it.foldAliyot }
+                    load(portion.mode, windowRef(portion), portion.title, diasporaPref, portion.elulRef, portion.aliyot,
+                        trimLast = portion.trimLast,
+                        fallbackRef = if (pick == LearningPick.TANYA) daily?.tanyaRef.orEmpty() else portion.weeklyAlternative?.ref.orEmpty(),
+                        openAliyah = portion.openAliyah, special = special)
                     // A festival week with several haftarot: the first opens, and the reader offers the others.
                     if (pick == LearningPick.HAFTARAH) weekly?.haftarot?.takeIf { it.size > 1 }?.let { haftarahChoices.value = it }
                 }
             }
         }
     }
+
+    /** The ref to fetch for [p]: a parsha's ref plus any aliyah it does not hold (a Shabbat maftir). */
+    private fun windowRef(p: SegmentPortion.Text): String =
+        if (p.mode == "parsha") ReaderWindows.refCoveringAliyot(p.ref, p.aliyot) else p.ref
 
     /** Keeps what segment [cur] shows ([s]) for its return, unless it was still loading or had failed. */
     private fun saveLeaving(cur: LearningPick, s: UiState) {
@@ -378,10 +395,13 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
      * Loads [ref] in [mode]. For a day's Tanya lesson, [trimLast] drops its final segment (tomorrow's
      * start), and when the lesson's range cannot be had, [fallbackRef] (the lesson's start) is shown
      * untrimmed instead. [openAliyah] is passed through to the state for the Portion segment.
+     * A [special] day's reading puts its links and folding in the state; when it cannot be had,
+     * [fallbackRef] (its weekly alternative's ref) is shown instead, with the way back to it.
+     * [specialReturn]: the special reading a linked text was opened from.
      */
     fun load(mode: String, ref: String, title: String, diaspora: Boolean, elulRef: String = "",
              presetAliyot: List<String> = emptyList(), trimLast: Boolean = false, fallbackRef: String = "",
-             openAliyah: Int? = null) {
+             openAliyah: Int? = null, special: SegmentPortion.Text? = null, specialReturn: SegmentPortion.Text? = null) {
         if (mode == "daf") {
             // The ref is "first-last" DafSequence indices (see loadDaf).
             val first = ref.substringBefore('-').toIntOrNull()
@@ -416,9 +436,28 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 resolvedRef = p.sefariaRef; aliyot = p.aliyot
                 if (resolvedTitle.isBlank()) resolvedTitle = p.heRef
             } else resolvedRef = ref
-            val bookNameEn = if (mode == "parsha" || mode == "haftarah") resolvedRef.substringBefore('.', "").ifBlank { null } else null
-            var result = fetchCombined(resolvedRef, cacheFirst = mode == "tefillah")
+            var bookNameEn = if (mode == "parsha" || mode == "haftarah") resolvedRef.substringBefore('.', "").ifBlank { null } else null
+            // Several spans of a reading ("Numbers.28.1-15||Numbers.7.42-47") keep their chapter numbers.
+            var spanWindow: ReaderWindow? = null
+            var result = if ((mode == "parsha" || mode == "haftarah") && Tefillot.REF_SEPARATOR in resolvedRef)
+                fetchSpans(resolvedRef).map { (w, heRef) -> spanWindow = w; SefariaText(heRef, w.chapters) }
+            else fetchCombined(resolvedRef, cacheFirst = mode == "tefillah")
             var trim = trimLast
+            var shownSpecial = special
+            var shownReturn = specialReturn
+            var shownOpenAliyah = openAliyah
+            val weekly = special?.weeklyAlternative?.takeIf { it.ref == fallbackRef }
+            if (mode == "parsha" && weekly != null && result.isFailure) {
+                // The day's reading cannot be had (offline): the weekly parsha, with the way back to it.
+                val alt = repo.fetchText(windowRef(weekly))
+                if (alt.isSuccess) {
+                    result = alt; resolvedRef = windowRef(weekly); resolvedTitle = weekly.title; aliyot = weekly.aliyot
+                    shownOpenAliyah = weekly.openAliyah; shownSpecial = null; shownReturn = special; spanWindow = null
+                    bookNameEn = resolvedRef.substringBefore('.', "").ifBlank { null }
+                    // So the way back reloads the day's reading rather than finding it already loaded.
+                    loadedKey = null
+                }
+            }
             if (mode == "tanya" && fallbackRef.isNotBlank() && fallbackRef != resolvedRef && result.getOrNull()?.chapters?.none { it.verses.isNotEmpty() } != false) {
                 // The range could not be had (offline with only the start segment cached, a failed
                 // request): fall back to the lesson's start segment, untrimmed.
@@ -430,13 +469,17 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                     val text = ChitasSections.lessonAfterTrim(fetched, trim)
                     // A Tanya lesson outside the numbered chapters (a foreword's paragraphs) has no
                     // chapter to continue into, so it does not grow.
-                    val w = if (mode == "tanya" && !isTanyaChapterRef(resolvedRef)) null else ReaderWindows.fromRef(resolvedRef, text)
+                    val spans = spanWindow
+                    val w = spans ?: if (mode == "tanya" && !isTanyaChapterRef(resolvedRef)) null else ReaderWindows.fromRef(resolvedRef, text)
                     window = w
+                    if (spans != null) bookNameEn = spans.spanBooks?.distinct()?.singleOrNull()
                     val elulText = if (mode == "tehillim" && elulRef.isNotBlank()) repo.fetchText(elulRef).getOrNull() else null
-                    val tikkunLines = if (mode == "parsha") TikkunLayout.parseTorahRef(resolvedRef)?.let { tikkunRepo.linesFor(it) } else null
+                    val tikkunLines = if (mode == "parsha" && spans == null) TikkunLayout.parseTorahRef(resolvedRef)?.let { tikkunRepo.linesFor(it) } else null
                     val finalTitle = resolvedTitle.ifBlank { text.heRef }
                     show(UiState(false, null, finalTitle, text, mode, bookNameEn, aliyot, elulText, tikkunLines,
-                        openAliyah = openAliyah, ref = resolvedRef))
+                        openAliyah = shownOpenAliyah, ref = resolvedRef,
+                        weeklyAlternative = shownSpecial?.weeklyAlternative, megillah = shownSpecial?.megillah,
+                        foldAliyot = shownSpecial?.foldAliyot == true, specialReturn = shownReturn))
                 },
                 onFailure = {
                     show(UiState(false, OFFLINE, resolvedTitle, null, mode, bookNameEn, aliyot))
@@ -479,6 +522,18 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * A reading of several spans joined with [Tefillot.REF_SEPARATOR], fetched in order into one fixed
+     * window that keeps each chapter's real number (the aliyot are matched by it), and the first heRef.
+     */
+    private suspend fun fetchSpans(ref: String): Result<Pair<ReaderWindow, String>> {
+        val refs = ref.split(Tefillot.REF_SEPARATOR).map { it.trim() }.filter { it.isNotEmpty() }
+        val texts = kotlinx.coroutines.coroutineScope { refs.map { r -> async { repo.fetchText(r) } }.map { it.await() } }
+        texts.firstOrNull { it.isFailure }?.let { return Result.failure(it.exceptionOrNull()!!) }
+        val ok = texts.map { it.getOrThrow() }
+        return Result.success(ReaderWindows.fromSpans(refs, ok) to ok.first().heRef)
+    }
+
+    /**
      * A ref may be several Sefaria refs joined with [Tefillot.REF_SEPARATOR] (a prayer
      * service and its conclusion); they are fetched in order and shown as one text,
      * sections renumbered so every verse key stays unique.
@@ -512,7 +567,9 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
      * whose mode it is (the active one, as the navigator follows the active segment). When that
      * is another segment than the one on screen, the one being left is kept as when switching.
      */
-    fun navigateTo(mode: String, ref: String, title: String, aliyot: List<String> = emptyList()) {
+    fun navigateTo(mode: String, ref: String, title: String, aliyot: List<String> = emptyList(),
+                   openAliyah: Int? = null, special: SegmentPortion.Text? = null,
+                   specialReturn: SegmentPortion.Text? = null, fallbackRef: String = "") {
         resolveJob?.cancel()
         haftarahChoices.value = emptyList()
         val target = SegmentState.pickForMode(mode)
@@ -520,7 +577,42 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         if (cur != null && cur != target) saveLeaving(cur, _state.value)
         currentPick = target
         _segments.value = _segments.value.showing(currentPick)
-        load(mode, ref, title, diaspora = diasporaPref, elulRef = if (mode == "tehillim") elulRefPref else "", presetAliyot = aliyot)
+        load(mode, ref, title, diaspora = diasporaPref, elulRef = if (mode == "tehillim") elulRefPref else "", presetAliyot = aliyot,
+            fallbackRef = fallbackRef, openAliyah = openAliyah, special = special, specialReturn = specialReturn)
+    }
+
+    /** Follows a link row of a special day's reading, or back to it. */
+    fun openLink(link: ReaderLink) = when (link) {
+        ReaderLink.WEEKLY -> openWeeklyParsha()
+        ReaderLink.MEGILLAH -> openMegillah()
+        ReaderLink.RETURN -> returnToSpecialReading()
+    }
+
+    /** The special day's reading on screen, as the portion a linked text returns to. */
+    private fun shownSpecial(): SegmentPortion.Text {
+        val s = _state.value
+        return SegmentPortion.Text("parsha", s.ref, s.title, s.aliyot, s.openAliyah,
+            weeklyAlternative = s.weeklyAlternative, megillah = s.megillah, foldAliyot = s.foldAliyot)
+    }
+
+    /** The weekly parsha a special day's reading stands in for. */
+    fun openWeeklyParsha() {
+        val w = _state.value.weeklyAlternative ?: return
+        navigateTo("parsha", windowRef(w), w.title, w.aliyot, openAliyah = w.openAliyah, specialReturn = shownSpecial())
+    }
+
+    /** The day's Megillah, the whole book in one window. */
+    fun openMegillah() {
+        val m = _state.value.megillah ?: return
+        navigateTo("parsha", ReaderLinks.megillahRef(m.ref), if (hebrewTitles) m.labelHe else m.labelEn,
+            specialReturn = shownSpecial())
+    }
+
+    /** Back from a linked text (or the offline weekly stand-in) to the special day's reading. */
+    private fun returnToSpecialReading() {
+        val r = _state.value.specialReturn ?: return
+        navigateTo(r.mode, windowRef(r), r.title, r.aliyot, openAliyah = r.openAliyah,
+            special = r, fallbackRef = r.weeklyAlternative?.ref.orEmpty())
     }
 
     fun openHaftarah(r: Reading, hebrew: Boolean) =

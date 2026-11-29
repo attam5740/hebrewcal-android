@@ -96,4 +96,61 @@ class ReaderWindowTest {
         val w = ReaderWindows.fromRef("Genesis.1", SefariaText("x", listOf(Chapter(1, emptyList()))))
         assertNull(ReaderWindows.torahRange(w))
     }
+
+    @Test fun bookOutsideEverySequenceDoesNotGrow() {
+        val w = ReaderWindows.fromRef("Esther.1-10", SefariaText("x", (1..10).map { ch(it, 5) }))
+        assertEquals("Esther", w.bookEn)
+        assertNull(ReaderWindows.nextFetch(w))
+        assertNull(ReaderWindows.prevFetch(w))
+    }
+
+    @Test fun spansKeepRealChapterNumbersInReadingOrder() {
+        val w = ReaderWindows.fromSpans(
+            listOf("Numbers.28.1-15", "Numbers.7.42-47"),
+            listOf(SefariaText("a", listOf(ch(28, 15))), SefariaText("b", listOf(ch(7, 6, from = 42))))
+        )
+        assertEquals(listOf(28, 7), w.chapters.map { it.number })
+        assertEquals(listOf("Numbers", "Numbers"), ReaderWindows.booksOf(w))
+        assertNull(ReaderWindows.nextFetch(w))
+        assertNull(ReaderWindows.prevFetch(w))
+        assertNull(ReaderWindows.torahRange(w))
+    }
+
+    @Test fun crossBookSpansNameEachChapterBookAndDoNotGrow() {
+        val w = ReaderWindows.fromSpans(
+            listOf("Deuteronomy.33.1-34.12", "Genesis.1.1-2.3"),
+            listOf(SefariaText("a", listOf(ch(33, 29), ch(34, 12))), SefariaText("b", listOf(ch(1, 31), ch(2, 3))))
+        )
+        assertEquals(listOf(33, 34, 1, 2), w.chapters.map { it.number })
+        assertEquals(listOf("Deuteronomy", "Deuteronomy", "Genesis", "Genesis"), ReaderWindows.booksOf(w))
+        assertEquals("Deuteronomy", w.firstBookEn)
+        assertNull(ReaderWindows.nextFetch(w))
+        assertNull(ReaderWindows.prevFetch(w))
+    }
+
+    @Test fun spansOfOneChapterMergeIntoIt() {
+        val w = ReaderWindows.fromSpans(
+            listOf("II_Kings.23.1-9", "II_Kings.23.21-25"),
+            listOf(SefariaText("a", listOf(ch(23, 9))), SefariaText("b", listOf(ch(23, 5, from = 21))))
+        )
+        assertEquals(listOf(23), w.chapters.map { it.number })
+        assertEquals((1..9).toList() + (21..25).toList(), w.chapters.single().verses.map { it.num })
+        assertEquals(listOf("II Kings"), ReaderWindows.booksOf(w))
+    }
+
+    @Test fun aliyotOutsideTheRefAreAddedAsSpans() {
+        assertEquals(
+            "Genesis.41.1-44.17||Numbers.28.9-15||Numbers.7.42-47",
+            ReaderWindows.refCoveringAliyot("Genesis.41.1-44.17",
+                listOf("Genesis 41:1-41:14", "Genesis 44:11-44:17", "Numbers 28:9-28:15", "Numbers 7:42-7:47"))
+        )
+    }
+
+    @Test fun aliyotInsideTheRefLeaveItUnchanged() {
+        assertEquals("Numbers.25.10-30.1",
+            ReaderWindows.refCoveringAliyot("Numbers.25.10-30.1", listOf("Numbers 25:10-26:4", "Numbers 28:9-28:15")))
+        assertEquals("Numbers.28.1-15||Numbers.7.42-47",
+            ReaderWindows.refCoveringAliyot("Numbers.28.1-15||Numbers.7.42-47",
+                listOf("Numbers 28:1-28:5", "Numbers 7:42-7:47")))
+    }
 }

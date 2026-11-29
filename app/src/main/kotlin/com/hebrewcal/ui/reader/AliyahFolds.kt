@@ -7,10 +7,14 @@ package com.hebrewcal.ui.reader
  * or after the aliyot) are never folded.
  */
 internal object AliyahFolds {
-    /** Every aliyah section except [openAliyah]'s starts folded; a null [openAliyah] folds nothing. */
-    fun initialFolded(sectionCount: Int, aliyahSectionIndices: List<Int>, openAliyah: Int?): Set<Int> {
-        if (openAliyah == null) return emptySet()
-        val open = aliyahSectionIndices.getOrNull(openAliyah)
+    /**
+     * Every aliyah section except [openAliyah]'s starts folded; a null [openAliyah] folds nothing.
+     * With [foldAll] (a special day's reading) every aliyah but the first in the window starts folded.
+     */
+    fun initialFolded(sectionCount: Int, aliyahSectionIndices: List<Int>, openAliyah: Int?, foldAll: Boolean = false): Set<Int> {
+        if (openAliyah == null && !foldAll) return emptySet()
+        val open = if (foldAll) aliyahSectionIndices.firstOrNull { it in 0 until sectionCount }
+            else aliyahSectionIndices.getOrNull(openAliyah!!)
         return aliyahSectionIndices
             .filter { it in 0 until sectionCount && it != open }
             .toSet()

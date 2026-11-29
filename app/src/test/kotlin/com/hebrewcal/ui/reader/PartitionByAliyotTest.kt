@@ -11,4 +11,5 @@ class PartitionByAliyotTest {
         assertFalse(partitionByAliyot(false, 3))
         assertTrue(partitionByAliyot(true, null))
     }
+    @Test fun foldAliyotPartitionsEvenWithoutAnOpenAliyah() = assertTrue(partitionByAliyot(null, null, foldAliyot = true))
 }

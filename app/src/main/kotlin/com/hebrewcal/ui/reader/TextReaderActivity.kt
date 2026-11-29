@@ -135,7 +135,7 @@ class TextReaderActivity : ComponentActivity() {
             val segments by vm.segments.collectAsState()
             val haftarahChoices by vm.haftarahChoices.collectAsState()
             val commentary by vm.commentary.collectAsState()
-            val byAliyot = partitionByAliyot(byAliyotChoice, state.openAliyah)
+            val byAliyot = partitionByAliyot(byAliyotChoice, state.openAliyah, state.foldAliyot)
             // What this segment offers: a toggle it lacks is hidden, and its setting does not apply.
             val opts = DisplayOptions.forMode(state.mode)
             val shownTextMode = if (textMode == MODE_TIKKUN && !opts.tikkun) MODE_HE else textMode
@@ -235,7 +235,8 @@ class TextReaderActivity : ComponentActivity() {
                                 text = state.text!!, textMode = shownTextMode, nikkud = shownNikkud, teamim = shownTeamim,
                                 sizeSp = textSize, mode = state.mode, bookNameEn = state.bookNameEn,
                                 aliyot = if (byAliyot) state.aliyot else emptyList(),
-                                openAliyah = state.openAliyah, contentId = state.contentId,
+                                openAliyah = state.openAliyah, foldAliyot = state.foldAliyot, contentId = state.contentId,
+                                links = ReaderLinks.rows(state, hebrewUi), onLink = { vm.openLink(it) },
                                 elulText = state.elulText,
                                 tikkunLines = state.tikkunLines,
                                 extendingUp = state.extendingUp,
@@ -318,6 +319,22 @@ class TextReaderActivity : ComponentActivity() {
             putExtra(EXTRA_NIKKUD, true)
             putExtra(EXTRA_TEAMIM, false)
             data = android.net.Uri.parse("hebrewcal://reader/prayer/havdalah")
+        }
+    }
+}
+
+/** The link rows above a special day's reading, styled like the day sheet's: gold label and "›". */
+@Composable
+private fun SpecialLinkRows(links: List<Pair<String, ReaderLink>>, onLink: (ReaderLink) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        links.forEach { (label, link) ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onLink(link) }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, color = ACTIVE_GOLD, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text("  ›", color = ACTIVE_GOLD, fontSize = 16.sp)
+            }
         }
     }
 }
@@ -620,7 +637,12 @@ private fun ReaderBody(
     bookNameEn: String? = null,
     aliyot: List<String> = emptyList(),
     openAliyah: Int? = null,
+    /** A special day's reading: every aliyah but the first starts folded, and it opens at the top. */
+    foldAliyot: Boolean = false,
     contentId: Long = 0,
+    /** Link rows above the first section (a special day's weekly parsha and Megillah, or the way back). */
+    links: List<Pair<String, ReaderLink>> = emptyList(),
+    onLink: (ReaderLink) -> Unit = {},
     elulText: SefariaText? = null,
     tikkunLines: List<TikkunLayout.Line>? = null,
     extendingUp: Boolean = false,
@@ -719,9 +741,9 @@ private fun ReaderBody(
     }
     // Aliyah folds are kept by aliyah number, not section index, and re-initialise only per
     // content: pull-extension changes the window and shifts indices but must not refold.
-    var foldedAliyot by remember(contentId, openAliyah, aliyahFold) {
+    var foldedAliyot by remember(contentId, openAliyah, aliyahFold, foldAliyot) {
         mutableStateOf(
-            if (aliyahFold) AliyahFolds.initialFolded(sections.size, aliyahSectionIndices, openAliyah)
+            if (aliyahFold) AliyahFolds.initialFolded(sections.size, aliyahSectionIndices, openAliyah, foldAll = foldAliyot)
                 .mapNotNull { sections[it].aliyah }.toSet()
             else emptySet()
         )
@@ -732,8 +754,8 @@ private fun ReaderBody(
     LaunchedEffect(contentId, aliyahFold) {
         if (scrolledToAliyah || !aliyahFold) return@LaunchedEffect
         AliyahFolds.scrollTarget(aliyahSectionIndices, openAliyah)?.let {
-            // The leading EdgeLoading item, when shown, precedes the sections.
-            listState.scrollToItem(it + if (extendingUp) 1 else 0)
+            // The leading EdgeLoading item and the link rows, when shown, precede the sections.
+            listState.scrollToItem(it + (if (extendingUp) 1 else 0) + (if (links.isNotEmpty()) 1 else 0))
             scrolledToAliyah = true
         }
     }
@@ -765,6 +787,7 @@ private fun ReaderBody(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).nestedScroll(edgeScroll)
             ) {
                 if (extendingUp) item { EdgeLoading() }
+                if (links.isNotEmpty()) item { SpecialLinkRows(links, onLink) }
                 itemsIndexed(sections) { index, section ->
                     if (section.extra && (index == 0 || !sections[index - 1].extra)) {
                         // Visual separation for the Elul supplement: rule + labeled header.
@@ -1115,6 +1138,7 @@ private fun FastScrollThumb(
 
 /**
  * Whether the text is partitioned by aliyot: the user's own choice once made, otherwise on when the
- * segment opens at today's aliyah (so its folds and scroll apply).
+ * segment opens at today's aliyah (so its folds and scroll apply) or on a special day's reading ([foldAliyot]).
  */
-internal fun partitionByAliyot(userChoice: Boolean?, openAliyah: Int?): Boolean = userChoice ?: (openAliyah != null)
+internal fun partitionByAliyot(userChoice: Boolean?, openAliyah: Int?, foldAliyot: Boolean = false): Boolean =
+    userChoice ?: (openAliyah != null || foldAliyot)

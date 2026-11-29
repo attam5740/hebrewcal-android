@@ -36,4 +36,12 @@ class AliyahFoldsTest {
         assertEquals(aliyot.toSet(), AliyahFolds.initialFolded(9, aliyot, 9))
         assertNull(AliyahFolds.scrollTarget(aliyot, 9))
     }
+
+    @Test fun foldAllOpensOnlyTheFirstAliyah() {
+        assertEquals(setOf(1, 2, 3), AliyahFolds.initialFolded(5, listOf(0, 1, 2, 3), null, foldAll = true))
+    }
+
+    @Test fun foldAllSkipsAliyotOutsideTheWindow() {
+        assertEquals(setOf(3), AliyahFolds.initialFolded(4, listOf(-1, 2, 3), null, foldAll = true))
+    }
 }
