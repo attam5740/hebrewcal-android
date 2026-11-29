@@ -1,7 +1,6 @@
 package com.hebrewcal.data
 
 import java.time.LocalDate
-import java.util.Locale
 import java.util.TimeZone
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,7 +15,7 @@ class ShabbatCardTextTest {
     )
 
     private fun text(options: CardOptions, from: LocalDate = LocalDate.of(2026, 10, 13)) =
-        ShabbatCardText.format(ShabbatCard.build(from, prefsNy, options, ny, Locale.US)!!)
+        ShabbatCardText.format(ShabbatCard.build(from, prefsNy, options, ny)!!)
 
     @Test
     fun textMatchesTheIdeasLogShape() {

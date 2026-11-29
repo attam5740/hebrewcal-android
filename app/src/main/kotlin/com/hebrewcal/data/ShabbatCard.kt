@@ -87,8 +87,7 @@ object ShabbatCard {
         from: LocalDate,
         prefs: UserPreferences,
         options: CardOptions,
-        zone: TimeZone = TimeZone.getDefault(),
-        locale: Locale = Locale.getDefault()
+        zone: TimeZone = TimeZone.getDefault()
     ): Card? {
         val lat = prefs.zmanimManualLat
         val lng = prefs.zmanimManualLng
@@ -100,12 +99,13 @@ object ShabbatCard {
         val last = days.last()
         val zoneId = zone.toZoneId()
         fun noon(d: LocalDate): Date = Date.from(d.atTime(12, 0).atZone(zoneId).toInstant())
-        // The card's language is chosen on the share sheet, so a Hebrew card never shows "AM"/"PM".
-        val timeLocale = if (he) Locale("iw") else locale
+        // The card's language is chosen on the share sheet, not by the phone: a Hebrew card never shows "AM"/"PM",
+        // an English one never shows Hebrew or Arabic-Indic digits.
+        val timeLocale = if (he) Locale("iw") else Locale.US
         val timeFormat = SimpleDateFormat(
             if (prefs.zmanimTimeFormat == ZmanimTimeFormat.TWELVE_HOUR) "h:mm a" else "HH:mm", timeLocale
         ).apply { timeZone = zone }
-        fun fmt(d: Date?): String = d?.let { iso(timeFormat.format(it), he) } ?: DASH
+        fun fmt(d: Date?): String = d?.let { timeFormat.format(it) } ?: DASH
         val geo = GeoLocation("Card", lat, lng, 0.0, zone)
         fun sun(d: LocalDate) = ComplexZmanimCalendar(geo).apply { calendar.time = noon(d) }
         fun shabbat(d: LocalDate) = ShabbatTimes.calculate(
@@ -183,9 +183,6 @@ object ShabbatCard {
             closing = closing
         )
     }
-
-    /** A clock time kept left-to-right inside Hebrew text. */
-    private fun iso(time: String, he: Boolean) = if (he) ShabbatTimes.ltr(time) else time
 
     private fun roundToFive(d: Date): Date {
         val step = 5 * 60_000L
@@ -390,7 +387,7 @@ object ShabbatCard {
         val moladDay = LocalDate.of(molad.gregorianYear, molad.gregorianMonth + 1, molad.gregorianDayOfMonth)
         val clock = LocalTime.of(molad.moladHours, molad.moladMinutes)
         val pattern = if (format == ZmanimTimeFormat.TWELVE_HOUR) "h:mm a" else "HH:mm"
-        val time = iso(java.time.format.DateTimeFormatter.ofPattern(pattern, locale).format(clock), he)
+        val time = java.time.format.DateTimeFormatter.ofPattern(pattern, locale).format(clock)
         val chalakim = molad.moladChalakim
         val rc = roshChodesh.joinToString(if (he) " ו" else " & ") { gregorian(it, he) }
         return if (he) "🌙 שבת מברכים · מולד $monthName: ${weekday(moladDay, true)} $time ו-$chalakim חלקים (שעון ירושלים) · ראש חודש: $rc"

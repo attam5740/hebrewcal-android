@@ -26,7 +26,7 @@ class ShabbatCardTest {
     private val he = CardOptions(hebrew = true, print = false)
 
     private fun card(from: LocalDate, prefs: UserPreferences = prefsNy, options: CardOptions = en) =
-        ShabbatCard.build(from, prefs, options, ny, Locale.US)!!
+        ShabbatCard.build(from, prefs, options, ny)!!
 
     @Test
     fun aPlainWeekIsFridayEveAndShabbat() {
@@ -143,9 +143,40 @@ class ShabbatCardTest {
         assertTrue(text, text.contains("שעון ירושלים"))
     }
 
+    /** The card's language, not the phone's, decides how its times read. */
+    @Test
+    fun englishCardIgnoresAHebrewOrArabicPhoneLocale() {
+        val prefs = prefsNy.copy(zmanimTimeFormat = ZmanimTimeFormat.TWELVE_HOUR)
+        val saved = Locale.getDefault()
+        for (phone in listOf(Locale("iw"), Locale("ar", "EG"))) {
+            try {
+                Locale.setDefault(phone)
+                val c = card(d(2026, 12, 1), prefs)   // Mevarchim week: molad time too
+                val times = c.eves.flatMap { listOf(it.candleLighting, it.sunset) } + c.havdalah + c.morning.map { it.second }
+                assertTrue(times.toString(), c.eves[0].candleLighting.endsWith("PM") && c.havdalah.endsWith("PM"))
+                val text = ShabbatCardText.format(c)
+                assertFalse(text, Regex("[\u0590-\u05FF\u0660-\u0669\u06F0-\u06F9]").containsMatchIn(text))
+                assertTrue(times.toString(), times.all { Regex("^\\d{1,2}:\\d{2} [AP]M$").matches(it) })
+            } finally {
+                Locale.setDefault(saved)
+            }
+        }
+    }
+
+    /** A Hebrew time is not forced left-to-right, so "6:12 אחה״צ" does not read "אחה״צ 6:12" from the right. */
+    @Test
+    fun hebrewTimesAreNotWrappedInALeftToRightIsolate() {
+        val twelve = card(d(2026, 12, 8), prefsNy.copy(zmanimTimeFormat = ZmanimTimeFormat.TWELVE_HOUR), he)
+        assertTrue(twelve.havdalah, Regex("^\\d{1,2}:\\d{2} [\u0590-\u05FF״\"]+$").matches(twelve.havdalah))
+        val day = card(d(2026, 12, 8), prefsNy.copy(zmanimTimeFormat = ZmanimTimeFormat.TWENTY_FOUR_HOUR), he)
+        assertTrue(day.havdalah, Regex("^\\d{2}:\\d{2}$").matches(day.havdalah))
+        val text = ShabbatCardText.format(twelve)
+        assertFalse(text, text.contains('\u2066') || text.contains('\u2069'))
+    }
+
     @Test
     fun noLocationGivesNull() {
-        assertNull(ShabbatCard.build(d(2026, 12, 8), UserPreferences(), en, ny, Locale.US))
+        assertNull(ShabbatCard.build(d(2026, 12, 8), UserPreferences(), en, ny))
     }
 
     @Test
