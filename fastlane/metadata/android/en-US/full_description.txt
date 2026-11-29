@@ -51,8 +51,8 @@ Hebrew Calendar shows the current Hebrew date as a persistent lockscreen notific
 • Advance reminders you can silence per occurrence
 
 <b>Siddur</b>
-• While a prayer's time is open, the notification offers it from your siddur (Ashkenaz, Sefard, Edot HaMizrach, Chabad): Shacharit, Mincha, Arvit, Kiddush, Havdalah, candle lighting, Kriat Shema al HaMita
-• Birkat Hamazon, Kiddush, Tefilat HaDerech and Sheva Brachot from the day sheet, downloaded ahead for the table
+• While a prayer's time is open, the notification offers it from your siddur (Ashkenaz, Sefard, Edot HaMizrach, Chabad): Birchot HaShachar, Shacharit, Mincha, Arvit, Kiddush, Havdalah, candle lighting, Kriat Shema al HaMita
+• Birkat Hamazon, Kiddush, Tefilat HaDerech and Sheva Brachot from the day sheet, downloaded ahead
 
 <b>Display</b>
 • Persistent lockscreen notification, no unlock needed
