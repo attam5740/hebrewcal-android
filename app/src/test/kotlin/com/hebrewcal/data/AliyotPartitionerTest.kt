@@ -47,14 +47,6 @@ class AliyotPartitionerTest {
         assertEquals("Maftir", AliyotPartitioner.aliyahName(7, 8, hebrew = false))
     }
 
-    @Test fun namesTheAliyotAddedPastSeven() {
-        assertEquals("Maftir", AliyotPartitioner.aliyahName(8, 9, hebrew = false))
-        assertEquals("מפטיר", AliyotPartitioner.aliyahName(8, 9, hebrew = true))
-        assertEquals("Rosh Chodesh", AliyotPartitioner.aliyahName(7, 9, hebrew = false))
-        assertEquals("ראש חודש", AliyotPartitioner.aliyahName(7, 9, hebrew = true))
-        assertEquals("Seventh", AliyotPartitioner.aliyahName(6, 9, hebrew = false))
-    }
-
     @Test fun layoutKeepsTheUncoveredRestOfARefetchedEdgeChapter() {
         // Bereishit is Genesis 1:1-6:8; scrolling down refetches chapter 6 whole (22 verses).
         val sizes = listOf(31, 25, 24, 26, 32, 22)

@@ -165,41 +165,4 @@ object ReaderWindows {
             firstPartial = false, lastPartial = false, firstBookEn = books.firstOrNull() ?: "", spanBooks = books
         )
     }
-
-    /** One span's book and (chapter, verse) bounds; a bare chapter runs over all its verses. */
-    private data class Bounds(val book: String, val start: Pair<Int, Int>, val end: Pair<Int, Int>)
-
-    private fun spanBounds(ref: String): Bounds? {
-        val spec = ref.substringAfter('.', "").ifBlank { return null }
-        val startSpec = spec.substringBefore('-')
-        val endSpec = spec.substringAfter('-', startSpec)
-        val sc = startSpec.substringBefore('.').toIntOrNull() ?: return null
-        val sv = startSpec.substringAfter('.', "").toIntOrNull() ?: 1
-        val (ec, ev) = when {
-            endSpec.contains('.') -> endSpec.substringBefore('.').toIntOrNull() to endSpec.substringAfter('.').toIntOrNull()
-            startSpec.contains('.') -> sc to endSpec.toIntOrNull()
-            else -> endSpec.toIntOrNull() to Int.MAX_VALUE
-        }
-        return Bounds(bookOfRef(ref), sc to sv, (ec ?: return null) to (ev ?: return null))
-    }
-
-    private operator fun Pair<Int, Int>.compareTo(o: Pair<Int, Int>) = compareValuesBy(this, o, { it.first }, { it.second })
-
-    /**
-     * [ref] with a span added for each aliyah it does not hold (the weekly parsha's Shabbat Rosh Chodesh
-     * or Chanukah maftir: "Numbers 28:9-28:15"), so the window has every aliyah; [ref] unchanged otherwise.
-     */
-    fun refCoveringAliyot(ref: String, aliyot: List<String>): String {
-        val spans = ref.split(Tefillot.REF_SEPARATOR).mapNotNull { spanBounds(it) }
-        val missing = aliyot.mapNotNull { a ->
-            val r = AliyotPartitioner.parseRange(a) ?: return@mapNotNull null
-            val book = a.substringBeforeLast(' ').replace('_', ' ')
-            val start = r.startChapter to r.startVerse
-            val end = r.endChapter to r.endVerse
-            if (spans.any { it.book == book && it.start <= start && end <= it.end }) null
-            else if (r.startChapter == r.endChapter) "$book.${r.startChapter}.${r.startVerse}-${r.endVerse}"
-            else "$book.${r.startChapter}.${r.startVerse}-${r.endChapter}.${r.endVerse}"
-        }
-        return if (missing.isEmpty()) ref else (listOf(ref) + missing).joinToString(Tefillot.REF_SEPARATOR)
-    }
 }

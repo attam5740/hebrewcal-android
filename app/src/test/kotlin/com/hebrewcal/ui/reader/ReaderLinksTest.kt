@@ -32,7 +32,15 @@ class ReaderLinksTest {
             specialReturn = SegmentPortion.Text("parsha", "Numbers.28.1-15", "Rosh Chodesh", foldAliyot = true)
         )
         assertEquals(listOf("Today's reading: Rosh Chodesh" to ReaderLink.RETURN), ReaderLinks.rows(back, false))
-        assertEquals(listOf("קריאת היום: Rosh Chodesh"), ReaderLinks.rows(back, true).map { it.first })
+    }
+
+    @Test fun hebrewLinkBack() {
+        // The titles are in the intent's language, and the prefix follows it: never "קריאת היום: Rosh Chodesh".
+        val back = ReaderViewModel.UiState(
+            mode = "parsha", title = "ויחי",
+            specialReturn = SegmentPortion.Text("parsha", "Numbers.28.1-15", "ראש חודש", foldAliyot = true)
+        )
+        assertEquals(listOf("קריאת היום: ראש חודש"), ReaderLinks.rows(back, true).map { it.first })
     }
 
     @Test fun aMegillahOpensAsTheWholeBook() {

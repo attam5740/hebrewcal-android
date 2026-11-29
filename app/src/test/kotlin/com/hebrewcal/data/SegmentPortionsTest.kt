@@ -118,19 +118,19 @@ class SegmentPortionsTest {
         assertEquals("Purim", evening.title); assertEquals("Esther", evening.megillah!!.ref)
     }
 
-    @Test fun shabbatRoshChodeshKeepsTheParshaAndAddsTheMaftir() {
+    @Test fun shabbatRoshChodeshKeepsTheParshaAndCarriesTheMaftir() {
         val p = portion(LearningPick.PORTION, advanced = LocalDate.of(2027, 1, 9), weekly = weeklyMiketz) as SegmentPortion.Text
         assertEquals(weeklyMiketz.sefariaRef, p.ref); assertEquals("Miketz", p.title)
-        assertEquals(sevenAliyot + "Numbers 28:9-28:15", p.aliyot)
-        assertEquals("Maftir", AliyotPartitioner.aliyahName(p.aliyot.lastIndex, p.aliyot.size, false))
+        assertEquals(sevenAliyot, p.aliyot)
+        assertEquals("Numbers.28.9-15", p.maftir!!.ref)
         assertEquals(6, p.openAliyah); assertFalse(p.foldAliyot); assertNull(p.weeklyAlternative)
     }
 
-    @Test fun shabbatRoshChodeshChanukahAddsBothMaftirAliyot() {
+    @Test fun shabbatRoshChodeshChanukahCarriesBothMaftirReadings() {
         val p = portion(LearningPick.PORTION, advanced = LocalDate.of(2025, 12, 20), weekly = weeklyMiketz) as SegmentPortion.Text
-        assertEquals(sevenAliyot + listOf("Numbers 28:9-28:15", "Numbers 7:42-7:47"), p.aliyot)
-        assertEquals("Rosh Chodesh", AliyotPartitioner.aliyahName(7, p.aliyot.size, false))
-        assertEquals("Maftir", AliyotPartitioner.aliyahName(8, p.aliyot.size, false))
+        assertEquals(weeklyMiketz.sefariaRef, p.ref); assertEquals(weeklyMiketz.aliyot, p.aliyot)
+        assertEquals("Numbers.28.9-15||Numbers.7.42-47", p.maftir!!.ref)
+        assertEquals(listOf("Numbers 28:9-28:15", "Numbers 7:42-7:47"), p.maftir!!.aliyot)
     }
 
     @Test fun shabbatCholHamoedKeepsTheParshaWithItsMegillah() {

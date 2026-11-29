@@ -87,6 +87,7 @@ import com.hebrewcal.data.DafSequence
 import com.hebrewcal.data.SegmentPortions
 import com.hebrewcal.data.LearningPick
 import com.hebrewcal.data.AliyotPartitioner
+import com.hebrewcal.data.MaftirSections
 import com.hebrewcal.data.Instructions
 import com.hebrewcal.data.CalendarLanguage
 import com.hebrewcal.data.HebrewVocalization
@@ -236,7 +237,9 @@ class TextReaderActivity : ComponentActivity() {
                                 sizeSp = textSize, mode = state.mode, bookNameEn = state.bookNameEn,
                                 aliyot = if (byAliyot) state.aliyot else emptyList(),
                                 openAliyah = state.openAliyah, foldAliyot = state.foldAliyot, contentId = state.contentId,
-                                links = ReaderLinks.rows(state, hebrewUi), onLink = { vm.openLink(it) },
+                                // The link names are in the intent's language (as the titles are), so their prefix is too.
+                                links = ReaderLinks.rows(state, textMode0 == MODE_HE), onLink = { vm.openLink(it) },
+                                maftir = state.maftir, maftirText = state.maftirText,
                                 elulText = state.elulText,
                                 tikkunLines = state.tikkunLines,
                                 extendingUp = state.extendingUp,
@@ -246,8 +249,8 @@ class TextReaderActivity : ComponentActivity() {
                                 onExtendDown = { vm.extendDown() },
                                 onPrependConsumed = { vm.consumedPrepend() },
                                 onZoom = { factor -> textSize = (textSize * factor).coerceIn(14f, 40f) },
-                                onHoldVerse = if (state.mode in COMMENTARY_MODES) { section, chapter, verse, extra ->
-                                    vm.openCommentary(section, chapter, verse, extra, textMode != MODE_EN)
+                                onHoldVerse = if (state.mode in COMMENTARY_MODES) { section, chapter, verse, book ->
+                                    vm.openCommentary(section, chapter, verse, book, textMode != MODE_EN)
                                 } else null
                             )
                         }
@@ -643,6 +646,9 @@ private fun ReaderBody(
     /** Link rows above the first section (a special day's weekly parsha and Megillah, or the way back). */
     links: List<Pair<String, ReaderLink>> = emptyList(),
     onLink: (ReaderLink) -> Unit = {},
+    /** A Shabbat maftir fetched apart from the parsha, shown after its sections under its own headings. */
+    maftir: com.hebrewcal.data.SpecialReading? = null,
+    maftirText: SefariaText? = null,
     elulText: SefariaText? = null,
     tikkunLines: List<TikkunLayout.Line>? = null,
     extendingUp: Boolean = false,
@@ -653,10 +659,11 @@ private fun ReaderBody(
     onPrependConsumed: () -> Unit = {},
     onZoom: (Float) -> Unit = {},
     /**
-     * A verse (or Daf passage) held down: its reader section index, chapter, verse number, and whether
-     * it is in the Elul Tehillim below the day's text. Null where there is nothing to show (prayers, Tanya).
+     * A verse (or Daf passage) held down: its reader section index, chapter, verse number, and the book of
+     * a section outside the window (the Elul Tehillim, a maftir), else null. Null where there is nothing to
+     * show (prayers, Tanya).
      */
-    onHoldVerse: ((section: Int, chapter: Int, verse: Int, extra: Boolean) -> Unit)? = null
+    onHoldVerse: ((section: Int, chapter: Int, verse: Int, book: String?) -> Unit)? = null
 ) {
     // Saveable: inside the activity's per-segment state holder it survives switching segments.
     val listState = rememberLazyListState()
@@ -695,7 +702,7 @@ private fun ReaderBody(
     var flippedVerses by remember(text, textMode) { mutableStateOf(setOf<String>()) }
 
     // Section list: one per aliyah when partitioning, else one per chapter.
-    val sections = remember(text, mode, bookNameEn, aliyot, hebrew, elulText) {
+    val sections = remember(text, mode, bookNameEn, aliyot, hebrew, elulText, maftir, maftirText) {
         // `chapterSections` for the whole window: the shape used whenever the reading is
         // not partitioned by aliyah, and the fallback when partitioning cannot be mapped
         // onto the window. Kept as a function so the aliyot path does not build it.
@@ -719,10 +726,16 @@ private fun ReaderBody(
                 chapterSections(SefariaText(text.heRef, split.trailing), mode, bookNameEn, hebrew, gematria)
             leadingSections + aliyahSections + trailingSections
         }
+        val maftirBook = maftir?.ref?.substringBefore('.')?.replace('_', ' ')
+        val maftirSections = maftirText?.let { mt ->
+            MaftirSections.split(mt.chapters, maftir?.aliyot.orEmpty(), hebrew).map {
+                ReaderSection(it.title, it.verses, markChapters = true, book = maftirBook)
+            }
+        } ?: emptyList()
         val extra = elulText?.let { et ->
             chapterSections(et, mode, bookNameEn, hebrew, gematria).map { it.copy(extra = true) }
         } ?: emptyList()
-        main + extra
+        main + maftirSections + extra
     }
 
     // A prayer with several sections opens with every section folded; tapping a heading
@@ -762,12 +775,20 @@ private fun ReaderBody(
 
     // Authentic scroll layout: tikkun mode on a Torah reading with layout data.
     if (tikkun && tikkunLines != null) {
-        TikkunScrollBody(
-            tikkunLines, sizeSp, stam,
-            extendingUp = extendingUp, extendingDown = extendingDown, prependedSections = prependedSections,
-            onExtendUp = onExtendUp, onExtendDown = onExtendDown, onPrependConsumed = onPrependConsumed,
-            onZoom = onZoom
-        )
+        Column(Modifier.fillMaxSize()) {
+            // The link rows (and the way back to the day's reading) stay reachable in the scroll layout.
+            if (links.isNotEmpty()) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Box(Modifier.padding(horizontal = 16.dp)) { SpecialLinkRows(links, onLink) }
+            }
+            Box(Modifier.weight(1f)) {
+                TikkunScrollBody(
+                    tikkunLines, sizeSp, stam,
+                    extendingUp = extendingUp, extendingDown = extendingDown, prependedSections = prependedSections,
+                    onExtendUp = onExtendUp, onExtendDown = onExtendDown, onPrependConsumed = onPrependConsumed,
+                    onZoom = onZoom
+                )
+            }
+        }
         return
     }
 
@@ -937,7 +958,7 @@ private fun ReaderBody(
                                             val sec = k[1].toIntOrNull(); val ch = k[2].toIntOrNull(); val v = k[3].toIntOrNull()
                                             if (sec != null && ch != null && v != null) {
                                                 haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                                hold(sec, ch, v, k[0] == "e")
+                                                hold(sec, ch, v, if (k[0] == "e") "Psalms" else sections.getOrNull(sec)?.book)
                                             }
                                         }
                                     }
@@ -1107,7 +1128,9 @@ private data class ReaderSection(
     val markChapters: Boolean,
     val extra: Boolean = false,
     /** Aliyah number (0 = Rishon) when this section is an aliyah, else null. */
-    val aliyah: Int? = null
+    val aliyah: Int? = null,
+    /** The book of a section from outside the window (a Shabbat maftir), for its commentaries. */
+    val book: String? = null
 )
 
 @Composable

@@ -21,7 +21,9 @@ sealed interface SegmentPortion {
         /** The day's Megillah (Purim, Tisha B'Av, a Shabbat of Pesach or Sukkot, Shavuot), if any. */
         val megillah: SpecialReading? = null,
         /** Partition by aliyot with the first open (special readings); [openAliyah] stays null. */
-        val foldAliyot: Boolean = false
+        val foldAliyot: Boolean = false,
+        /** Shabbat Rosh Chodesh or Chanukah: the day's maftir, read after the weekly parsha (shown below it). */
+        val maftir: SpecialReading? = null
     ) : SegmentPortion
 
     /** Nothing to show (no data for the day, or none fetched). */
@@ -81,7 +83,7 @@ object SegmentPortions {
 
     /**
      * The Portion pick on a special day: the day's own reading (with the weekly parsha as its alternative),
-     * else on Shabbat the weekly parsha with the day's maftir aliyot appended; either carries the Megillah.
+     * else on Shabbat the weekly parsha carrying the day's maftir; either carries the Megillah.
      * Null when the day changes nothing.
      */
     private fun specialPortion(day: DayReadings, weekly: SegmentPortion.Text?, hebrew: Boolean): SegmentPortion.Text? {
@@ -93,23 +95,9 @@ object SegmentPortions {
                 weeklyAlternative = weekly, megillah = day.megillah, foldAliyot = true
             )
             weekly == null -> null
-            maftir != null -> weekly.copy(aliyot = weekly.aliyot + maftirAliyot(maftir), megillah = day.megillah)
+            maftir != null -> weekly.copy(maftir = maftir, megillah = day.megillah)
             day.megillah != null -> weekly.copy(megillah = day.megillah)
             else -> null
-        }
-    }
-
-    private val DOTTED_SPAN = Regex("""(.+)\.(\d+)\.(\d+)(?:-(?:(\d+)\.)?(\d+))?""")
-
-    /**
-     * The maftir's aliyot in the feed's form; a single-span maftir the table lists without aliyot becomes
-     * one aliyah from its dotted ref ("Numbers.28.9-15" -> "Numbers 28:9-28:15").
-     */
-    private fun maftirAliyot(maftir: SpecialReading): List<String> = maftir.aliyot.ifEmpty {
-        maftir.ref.split(Tefillot.REF_SEPARATOR).mapNotNull { span ->
-            val m = DOTTED_SPAN.matchEntire(span) ?: return@mapNotNull null
-            val (book, c, v, c2, v2) = m.destructured
-            "$book $c:$v-${c2.ifEmpty { c }}:${v2.ifEmpty { v }}"
         }
     }
 

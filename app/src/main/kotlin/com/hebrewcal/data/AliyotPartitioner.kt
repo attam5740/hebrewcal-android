@@ -135,15 +135,11 @@ object AliyotPartitioner {
     private val HEBREW_ORDINALS = listOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שביעי")
     private val ENGLISH_ORDINALS = listOf("First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh")
 
-    /**
-     * Display name for aliyah [index] out of [total]. Past the seventh, the last is maftir and any before
-     * it is the Rosh Chodesh reading (Shabbat Rosh Chodesh Chanukah: 7 + Rosh Chodesh + Chanukah maftir).
-     */
+    /** Display name for aliyah [index] out of [total]; the 8th of 8 is maftir. */
     fun aliyahName(index: Int, total: Int, hebrew: Boolean): String {
         val isMaftir = total >= 8 && index == total - 1
         return when {
             isMaftir -> if (hebrew) "מפטיר" else "Maftir"
-            total > 8 && index in 7 until total - 1 -> if (hebrew) "ראש חודש" else "Rosh Chodesh"
             hebrew -> HEBREW_ORDINALS.getOrNull(index) ?: "עלייה ${index + 1}"
             else -> ENGLISH_ORDINALS.getOrNull(index) ?: "Aliyah ${index + 1}"
         }

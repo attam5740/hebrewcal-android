@@ -137,20 +137,4 @@ class ReaderWindowTest {
         assertEquals((1..9).toList() + (21..25).toList(), w.chapters.single().verses.map { it.num })
         assertEquals(listOf("II Kings"), ReaderWindows.booksOf(w))
     }
-
-    @Test fun aliyotOutsideTheRefAreAddedAsSpans() {
-        assertEquals(
-            "Genesis.41.1-44.17||Numbers.28.9-15||Numbers.7.42-47",
-            ReaderWindows.refCoveringAliyot("Genesis.41.1-44.17",
-                listOf("Genesis 41:1-41:14", "Genesis 44:11-44:17", "Numbers 28:9-28:15", "Numbers 7:42-7:47"))
-        )
-    }
-
-    @Test fun aliyotInsideTheRefLeaveItUnchanged() {
-        assertEquals("Numbers.25.10-30.1",
-            ReaderWindows.refCoveringAliyot("Numbers.25.10-30.1", listOf("Numbers 25:10-26:4", "Numbers 28:9-28:15")))
-        assertEquals("Numbers.28.1-15||Numbers.7.42-47",
-            ReaderWindows.refCoveringAliyot("Numbers.28.1-15||Numbers.7.42-47",
-                listOf("Numbers 28:1-28:5", "Numbers 7:42-7:47")))
-    }
 }
