@@ -46,7 +46,13 @@ object ShulTimes {
     /** The zmanim of one day that rules can count from. */
     data class DayTimes(val sunset: Date?, val candleLighting: Date?, val havdalah: Date?, val sunrise: Date?)
 
-    /** The clock time of a line on its day, or null when its anchor has no time that day. */
+    /**
+     * The clock time of a line on its day, or null when its anchor has no time that day.
+     *
+     * A fixed [ShulLine.time] (strict `"HH:mm"`; anything else, like "9:00" or "25:99", gives null) is that
+     * wall-clock time on [date] in [zone]. A rule is the anchor's instant plus [ShulLine.minutes] of
+     * elapsed time, so it stays exact across a DST change. A line with neither gives null.
+     */
     fun resolve(line: ShulLine, times: DayTimes, zone: TimeZone, date: LocalDate): Date? {
         line.time?.let { text ->
             val clock = runCatching { LocalTime.parse(text) }.getOrNull() ?: return null

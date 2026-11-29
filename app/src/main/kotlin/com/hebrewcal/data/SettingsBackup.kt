@@ -47,18 +47,27 @@ object SettingsBackup {
         })
     }.toString()
 
-    /** Throws on anything that is not a Hebrew Calendar settings file. */
-    /** Personal-date preference names; a backup from before personal dates existed must not wipe them. */
-    private val PERSONAL_KEYS = listOf("personal_dates", "personal_silenced", "personal_alerted")
+    /**
+     * Preferences a backup from before their feature existed must not wipe, keyed by the marker whose
+     * absence from the file shows it is that old. Personal dates go as a group: a file with
+     * "personal_dates" but no "personal_alerted" means none were alerted, not an older file.
+     */
+    private val KEPT_IF_MISSING = mapOf(
+        "personal_dates" to listOf("personal_dates", "personal_silenced", "personal_alerted"),
+        "shul_times" to listOf("shul_times")
+    )
 
     /**
-     * What a restore leaves in the store: the file's [imported] values, plus the [existing] personal-date
-     * values when the file has no "personal_dates" (an older backup).
+     * What a restore leaves in the store: the file's [imported] values (all other keys are dropped),
+     * plus, for each feature in [KEPT_IF_MISSING] whose marker the file lacks, that feature's
+     * [existing] values.
      */
-    fun restoredValues(existing: Map<String, Any>, imported: Map<String, Any>): Map<String, Any> =
-        if ("personal_dates" in imported) imported
-        else imported + existing.filterKeys { it in PERSONAL_KEYS }
+    fun restoredValues(existing: Map<String, Any>, imported: Map<String, Any>): Map<String, Any> {
+        val kept = KEPT_IF_MISSING.filterKeys { it !in imported }.values.flatten().toSet()
+        return imported + existing.filterKeys { it in kept }
+    }
 
+    /** Throws on anything that is not a Hebrew Calendar settings file. */
     fun fromJson(json: String): Map<String, Any> {
         val root = Json.parseToJsonElement(json).jsonObject
         val app = (root["app"] as? JsonPrimitive)?.content

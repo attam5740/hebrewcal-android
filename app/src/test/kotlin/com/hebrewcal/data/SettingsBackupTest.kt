@@ -62,6 +62,24 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun oldBackupKeepsExistingShulTimes() {
+        // A file from before shul times existed, even one that has personal dates, must not wipe them.
+        val existing = mapOf<String, Any>("shul_times" to "[shul]", "personal_dates" to "x", "language" to "ENGLISH")
+        val old = mapOf<String, Any>("language" to "HEBREW", "personal_dates" to "y")
+        assertEquals(
+            mapOf<String, Any>("language" to "HEBREW", "personal_dates" to "y", "shul_times" to "[shul]"),
+            SettingsBackup.restoredValues(existing, old)
+        )
+    }
+
+    @Test
+    fun aBackupWithShulTimesReplacesThem() {
+        val existing = mapOf<String, Any>("shul_times" to "[old]", "personal_dates" to "x")
+        val new = mapOf<String, Any>("shul_times" to "[new]", "personal_dates" to "y")
+        assertEquals(new, SettingsBackup.restoredValues(existing, new))
+    }
+
+    @Test
     fun personalDatesSurviveSaveAndRestore() {
         // Names with Hebrew and quotes, silenced and alerted reminders: all of it comes back from the file.
         val dates = listOf(

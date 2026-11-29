@@ -79,4 +79,20 @@ class ShulTimesTest {
         assertEquals(emptyList<ShulLine>(), ShulTimes.decode(null))
         assertEquals(emptyList<ShulLine>(), ShulTimes.decode(""))
     }
+
+    @Test
+    fun invalidFixedTimeResolvesToNull() {
+        assertNull(ShulTimes.resolve(ShulLine("5", "Bad", ShulDay.DAY, time = "25:99"), times, zone, date))
+        assertNull(ShulTimes.resolve(ShulLine("6", "Unpadded", ShulDay.DAY, time = "9:00"), times, zone, date))
+    }
+
+    @Test
+    fun ruleAcrossTheDstChangeAddsExactMinutes() {
+        // 2026-11-01 01:30 EDT; clocks fall back at 02:00, so +60 minutes is 01:30 EST, not 02:30.
+        val dstDay = LocalDate.of(2026, 11, 1)
+        val anchor = Date.from(java.time.OffsetDateTime.parse("2026-11-01T01:30-04:00").toInstant())
+        val dayTimes = ShulTimes.DayTimes(sunset = anchor, candleLighting = null, havdalah = null, sunrise = null)
+        val line = ShulLine("7", "Late", ShulDay.EVE, anchor = Anchor.SUNSET, minutes = 60)
+        assertEquals(Date(anchor.time + 60 * 60_000L), ShulTimes.resolve(line, dayTimes, zone, dstDay))
+    }
 }
