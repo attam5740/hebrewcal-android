@@ -37,3 +37,15 @@ internal class EdgePull(private val thresholdPx: Float, private val upThresholdP
     /** The finger lifted: the next pull starts from nothing and may load again. */
     fun release() { pull = 0f; armed = true }
 }
+
+/**
+ * Where the reader's list scrolls after [added] sections were prepended above the one on screen, so the
+ * text stays put. Before the prepend the list began with the EdgeLoading item, then the special link rows
+ * if [linkRows], then the sections; after it EdgeLoading is gone. [first] was the first visible item: on
+ * the EdgeLoading item or the link rows the old first section is the target; past them every item moves
+ * by [added] less the EdgeLoading item.
+ */
+internal fun prependScrollTarget(first: Int, added: Int, linkRows: Boolean): Int {
+    val top = if (linkRows) 1 else 0
+    return if (first <= top) added + top else first + added - 1
+}

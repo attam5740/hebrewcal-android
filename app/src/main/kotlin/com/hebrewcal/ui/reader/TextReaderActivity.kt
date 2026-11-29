@@ -519,7 +519,8 @@ private fun rememberEdgeExtension(
     prependSignal: Int,
     onExtendUp: () -> Unit,
     onExtendDown: () -> Unit,
-    onPrependConsumed: () -> Unit
+    onPrependConsumed: () -> Unit,
+    linkRows: Boolean = false
 ): NestedScrollConnection {
     // A deliberate pull is needed to load more: dragging the text against its end by about half an
     // inch, once per touch. Flicks that merely reach the end, and small nudges, load nothing.
@@ -552,7 +553,7 @@ private fun rememberEdgeExtension(
         if (prependSignal > 0) {
             if (added > 0) {
                 val first = listState.firstVisibleItemIndex
-                listState.scrollToItem(first + if (first == 0) added else added - 1, listState.firstVisibleItemScrollOffset)
+                listState.scrollToItem(prependScrollTarget(first, added, linkRows), listState.firstVisibleItemScrollOffset)
             }
             onPrependConsumed()
         }
@@ -793,7 +794,8 @@ private fun ReaderBody(
     }
 
     val edgeScroll = rememberEdgeExtension(
-        listState, sections.size, prependedSections, onExtendUp, onExtendDown, onPrependConsumed
+        listState, sections.size, prependedSections, onExtendUp, onExtendDown, onPrependConsumed,
+        linkRows = links.isNotEmpty()
     )
 
     val direction = if (hebrew) LayoutDirection.Rtl else LayoutDirection.Ltr

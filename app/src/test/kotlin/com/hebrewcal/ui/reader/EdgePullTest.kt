@@ -67,4 +67,14 @@ class EdgePullTest {
         p.release()
         assertEquals(0, p.onDrag(0f, -80f, atTop = false, atBottom = true))
     }
+
+    @Test fun aPrependKeepsTheOldFirstSectionInPlace() {
+        // [EdgeLoading, s0, s1..] -> [n0, n1, n2, s0, s1..]
+        assertEquals(3, prependScrollTarget(first = 0, added = 3, linkRows = false))
+        assertEquals(4, prependScrollTarget(first = 2, added = 3, linkRows = false))
+        // [EdgeLoading, links, s0, s1..] -> [links, n0, n1, n2, s0, s1..]
+        assertEquals(4, prependScrollTarget(first = 0, added = 3, linkRows = true))
+        assertEquals(4, prependScrollTarget(first = 1, added = 3, linkRows = true))
+        assertEquals(5, prependScrollTarget(first = 3, added = 3, linkRows = true))
+    }
 }
