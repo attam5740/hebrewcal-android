@@ -55,6 +55,7 @@ import java.util.Date
 import com.hebrewcal.data.ReaderButtons
 import com.hebrewcal.data.ShabbatTimes
 import com.hebrewcal.data.UserPreferences
+import com.hebrewcal.ui.reader.ReaderLinks
 import com.hebrewcal.ui.reader.TextReaderActivity
 
 /**
@@ -217,6 +218,12 @@ fun DaySheet(
                         LearningPick.TANYA -> if (hebrew) "תניא" else "Tanya"
                         LearningPick.DAF -> if (hebrew) "דף יומי" else "Daf Yomi"
                     }
+                    // A special day's own reading (local, so shown even while the parsha loads), above the Parsha row.
+                    val special = d.special
+                    if (pick == LearningPick.PORTION && special?.torah != null)
+                        LinkRow(if (hebrew) "קריאת היום" else "Today's reading", if (hebrew) special.nameHe else special.nameEn) {
+                            openLearning(pick)
+                        }
                     when (pick) {
                         LearningPick.TEHILIM ->
                             LinkRow(rowLabel, ReaderButtons.tehillimLabel(d.tehillim, hebrew)) { openLearning(pick) }
@@ -236,6 +243,14 @@ fun DaySheet(
                             }
                         }
                         LearningPick.TANYA, LearningPick.DAF -> LinkRow(rowLabel, "") { openLearning(pick) }
+                    }
+                    // The day's Megillah, opened whole as the reader's Megillah link opens it (same ref, same cache).
+                    val megillah = special?.megillah
+                    if (pick == LearningPick.PORTION && megillah != null) {
+                        val title = if (hebrew) megillah.labelHe else megillah.labelEn
+                        LinkRow(if (hebrew) "מגילה" else "Megillah", title) {
+                            onOpen(reader("parsha", ReaderLinks.megillahRef(megillah.ref), title, false))
+                        }
                     }
                 }
                 HorizontalDivider(

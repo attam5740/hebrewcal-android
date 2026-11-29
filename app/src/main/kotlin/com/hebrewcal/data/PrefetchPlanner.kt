@@ -34,4 +34,16 @@ object PrefetchPlanner {
         val first = start.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
         return (0 until weeks).map { first.plusWeeks(it.toLong()) }
     }
+
+    /**
+     * The special-day readings of [days] days from [start] (Torah, maftir, haftarah, Megillah), as the
+     * reader fetches them: one ref per span of a multi-span reading, the Megillah as its whole book.
+     * Deduplicated, in date order.
+     */
+    fun specialRefs(start: LocalDate, days: Int, israel: Boolean, nusach: Nusach): List<String> =
+        (0 until days).flatMap { offset ->
+            val day = SpecialReadings.forDate(start.plusDays(offset.toLong()), israel, nusach) ?: return@flatMap emptyList()
+            listOfNotNull(day.torah, day.maftir, day.haftarah).flatMap { it.ref.split(Tefillot.REF_SEPARATOR) } +
+                listOfNotNull(day.megillah?.let { com.hebrewcal.ui.reader.ReaderLinks.megillahRef(it.ref) })
+        }.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 }

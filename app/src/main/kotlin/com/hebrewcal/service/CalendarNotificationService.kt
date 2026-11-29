@@ -102,7 +102,8 @@ class CalendarNotificationService : Service() {
                 } else {
                     val portion = SegmentPortions.portion(
                         pick, advanced, dateInfo.hebrewDayNumber, dateInfo.daysInMonth,
-                        weekly, daily, tomorrow, "", hebrew
+                        weekly, daily, tomorrow, "", hebrew,
+                        israel = prefs.location == CalendarLocation.ISRAEL, nusach = prefs.nusach
                     )
                     LearningItems.referenceFor(pick, portion, hebrew)
                 }

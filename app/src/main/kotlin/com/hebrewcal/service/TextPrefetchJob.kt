@@ -110,6 +110,10 @@ object TextPrefetch {
             }
         }
 
+        // The coming week's special-day readings and Megillot (the day sheet offers them whatever the
+        // picks), each span as the reader fetches it.
+        for (ref in PrefetchPlanner.specialRefs(LocalDate.now(), 7, !diaspora, prefs.nusach)) fetch(ref)
+
         Log.i(TAG, "done: ${tehillim.size} tehillim refs, ${prefs.prefetchParshaWeeks} weeks of parsha, $prayerRefs prayer refs, $learningRefs learning refs, $failures failures")
         return failures == 0
     }

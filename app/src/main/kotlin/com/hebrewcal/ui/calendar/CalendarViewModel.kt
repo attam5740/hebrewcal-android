@@ -148,7 +148,9 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
         val latitude: Double,
         val longitude: Double,
         /** Personal dates that fall on this day. */
-        val personal: List<AgendaItem> = emptyList()
+        val personal: List<AgendaItem> = emptyList(),
+        /** This day's own readings (a festival, Rosh Chodesh, a fast, Chanukah, Purim), if any. */
+        val special: DayReadings? = null
     )
 
     private val _detail = MutableStateFlow<DayDetail?>(null)
@@ -273,7 +275,8 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
             birkatHaLevana = birkatHaLevana,
             latitude = lat,
             longitude = lng,
-            personal = PersonalAgenda.onDay(p.personalDates, date)
+            personal = PersonalAgenda.onDay(p.personalDates, date),
+            special = SpecialReadings.forDate(date, p.location == CalendarLocation.ISRAEL, p.nusach)
         )
     }
 }

@@ -9,6 +9,7 @@ import com.hebrewcal.data.DafSequence
 import com.hebrewcal.data.ElulTehillim
 import com.hebrewcal.data.LearningPick
 import com.hebrewcal.data.NavBooks
+import com.hebrewcal.data.Nusach
 import com.hebrewcal.data.Commentaries
 import com.hebrewcal.data.ParshaRef
 import com.hebrewcal.data.Reading
@@ -354,7 +355,8 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             val elul = if (pick == LearningPick.TEHILIM && latestPrefs?.showElulTehillim != false)
                 ElulTehillim.portionFor(jd.jewishMonth, jd.jewishDayOfMonth)?.sefariaRef.orEmpty() else ""
             val portion = SegmentPortions.portion(
-                pick, date, jd.jewishDayOfMonth, jd.daysInJewishMonth, weekly, daily, tomorrow, elul, hebrewTitles
+                pick, date, jd.jewishDayOfMonth, jd.daysInJewishMonth, weekly, daily, tomorrow, elul, hebrewTitles,
+                israel = !diasporaPref, nusach = latestPrefs?.nusach ?: Nusach.ASHKENAZ
             )
             when (portion) {
                 SegmentPortion.Unavailable -> {

@@ -78,7 +78,8 @@ private suspend fun learningLabelsFor(
                 ReaderButtons.tehillimLabel(TehillimSchedule.portionFor(dateInfo.hebrewDayNumber, dateInfo.daysInMonth), hebrew)
             } else {
                 val portion = SegmentPortions.portion(
-                    pick, advanced, dateInfo.hebrewDayNumber, dateInfo.daysInMonth, weekly, daily, tomorrow, "", hebrew
+                    pick, advanced, dateInfo.hebrewDayNumber, dateInfo.daysInMonth, weekly, daily, tomorrow, "", hebrew,
+                    israel = prefs.location == CalendarLocation.ISRAEL, nusach = prefs.nusach
                 )
                 LearningItems.referenceFor(pick, portion, hebrew)?.title
             }

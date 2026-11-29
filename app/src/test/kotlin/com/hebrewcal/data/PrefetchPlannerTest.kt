@@ -2,6 +2,8 @@ package com.hebrewcal.data
 
 import com.kosherjava.zmanim.hebrewcalendar.JewishDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -47,6 +49,29 @@ class PrefetchPlannerTest {
     @Test fun shabbatDatesFromAShabbatIncludeThatDay() {
         val dates = PrefetchPlanner.shabbatDates(LocalDate.of(2026, 9, 12), weeks = 2)
         assertEquals(listOf(LocalDate.of(2026, 9, 12), LocalDate.of(2026, 9, 19)), dates)
+    }
+
+    @Test fun theWeekOfChanukahPrefetchesEachDaysReading() {
+        val refs = PrefetchPlanner.specialRefs(LocalDate.of(2026, 12, 5), 7, israel = false, nusach = Nusach.ASHKENAZ)
+        assertTrue(refs.contains("Numbers.7.1-17")); assertTrue(refs.contains("Numbers.28.1-15"))
+        assertEquals(refs.size, refs.distinct().size)
+    }
+
+    @Test fun multiSpanReadingsArePrefetchedOneSpanAtATime() {
+        // Each span is its own fetch in the reader, so each is its own cache entry.
+        val refs = PrefetchPlanner.specialRefs(LocalDate.of(2026, 12, 5), 7, israel = false, nusach = Nusach.ASHKENAZ)
+        assertTrue(refs.isNotEmpty())
+        assertFalse(refs.any { Tefillot.REF_SEPARATOR in it || it.isBlank() })
+    }
+
+    @Test fun purimPrefetchesTheWholeMegillahAsTheReaderOpensIt() {
+        val refs = PrefetchPlanner.specialRefs(LocalDate.of(2027, 3, 21), 4, israel = false, nusach = Nusach.ASHKENAZ)
+        assertTrue(refs.toString(), refs.contains("Esther.1-10"))
+    }
+
+    @Test fun anOrdinaryWeekPrefetchesNothingExtra() {
+        // 2026-11-01..07: Cheshvan, no special day.
+        assertEquals(emptyList<String>(), PrefetchPlanner.specialRefs(LocalDate.of(2026, 11, 1), 7, israel = false, nusach = Nusach.ASHKENAZ))
     }
 
     private fun Psalms(day: Int) = TehillimSchedule.portionFor(day, 30).sefariaRef
